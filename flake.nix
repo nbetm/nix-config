@@ -66,10 +66,10 @@
       bleshNightly =
         pkgs:
         pkgs.blesh.overrideAttrs (_: {
-          version = "0.4.0-nightly+d69e4d5";
+          version = "0.4.0-nightly+1529427";
           src = pkgs.fetchzip {
-            url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly-20260711+d69e4d5.tar.xz";
-            hash = "sha256-YufcfgCiIdvmqJsXnn2WHv2W9QwycnSqg4AdfCvVcZo=";
+            url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly-20261031+1529427.tar.xz";
+            hash = "sha256-EqCFx2c48NMnKaOcgoyoEWlXksGqMRY09l85H4V3DOA=";
           };
         });
 
