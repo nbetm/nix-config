@@ -1,0 +1,13 @@
+#compdef agent-sandbox-bake
+
+_agent_sandbox_bake_completion() {
+    _arguments \
+        '--force[Start from a clean Debian image]' \
+        '(-h --help)'{-h,--help}'[Show this help message]'
+}
+
+if [[ $zsh_eval_context[-1] == loadautofunc ]]; then
+    _agent_sandbox_bake_completion "$@"
+else
+    compdef _agent_sandbox_bake_completion agent-sandbox-bake
+fi

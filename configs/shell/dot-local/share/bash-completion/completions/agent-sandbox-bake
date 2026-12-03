@@ -1,0 +1,10 @@
+# vim: set ft=sh :
+# shellcheck shell=bash
+
+_agent_sandbox_bake() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    if [[ $COMP_CWORD -eq 1 ]]; then
+        mapfile -t COMPREPLY < <(compgen -W "--force --help" -- "$cur")
+    fi
+}
+complete -F _agent_sandbox_bake agent-sandbox-bake
