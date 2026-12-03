@@ -365,6 +365,68 @@ stop_sandbox() {
 # update
 # -----------------------------------------------------------------------------
 
+_live_mounts() {
+    incus query "/1.0/instances/$1" | jq -r '
+        .devices | to_entries[] | select(.value.type == "disk")
+        | [.key, .value.source, .value.path,
+            (if .value.readonly == "true" then "ro" else "rw" end)]
+        | @tsv'
+}
+
+_mount_changes() {
+    local plan="$1" live="$2" name source path mode
+    local -A have=()
+    while IFS=$'\t' read -r name source path mode; do
+        if [[ -n "$name" ]]; then
+            have[$name]="$source"$'\t'"$path"$'\t'"$mode"
+        fi
+    done <<<"$live"
+    while IFS=$'\t' read -r name source path mode; do
+        if [[ -z "${have[$name]+set}" ]]; then
+            printf 'add\t%s\t%s\t%s\t%s\n' "$name" "$source" "$path" "$mode"
+        elif [[ "${have[$name]}" != "$source"$'\t'"$path"$'\t'"$mode" ]]; then
+            printf 'differs\t%s\n' "$name"
+        fi
+        unset 'have[$name]'
+    done <<<"$plan"
+    for name in "${!have[@]}"; do
+        printf 'stale\t%s\n' "$name"
+    done
+}
+
+_sync_mounts() {
+    local container="$1" project live plan changes kind name source path mode
+    local -a extras opts
+    if ! project=$(incus config device get "$container" workspace source 2>/dev/null); then
+        echo "Warning: $container has no workspace device, skipping bind sync" >&2
+        return 0
+    fi
+    live=$(_live_mounts "$container")
+    mapfile -t extras < <(awk -F'\t' '$1 ~ /^extra-/ && $1 !~ /-claude$/ { print $2 }' <<<"$live")
+    plan=$(_mounts "$project" "${extras[@]}" 2>/dev/null)
+    changes=$(_mount_changes "$plan" "$live")
+    while IFS=$'\t' read -r kind name source path mode; do
+        case "$kind" in
+            add)
+                if [[ "$mode" == rw ]]; then
+                    mkdir -p "$source"
+                fi
+                opts=(source="$source" path="$path" shift=true)
+                if [[ "$mode" == ro ]]; then
+                    opts+=(readonly=true)
+                fi
+                incus config device add "$container" "$name" disk "${opts[@]}"
+                ;;
+            differs)
+                echo "Warning: $container device $name differs from the plan. Recreate the box to apply it." >&2
+                ;;
+            stale)
+                echo "Warning: $container device $name is no longer in the plan" >&2
+                ;;
+        esac
+    done <<<"$changes"
+}
+
 update_sandboxes() {
     _print_header "Refreshing sandboxes"
     local containers c
@@ -374,6 +436,7 @@ update_sandboxes() {
         return 0
     fi
     for c in $containers; do
+        _sync_mounts "$c"
         _push_host_files "$c"
         echo "Refreshed $c"
     done
@@ -391,7 +454,7 @@ Commands:
     create          Create a sandbox for the current project
     mounts          Show the binds create would add for the current project
     enter           Open a shell in the sandbox (creating it if needed)
-    update          Refresh host files in running sandboxes
+    update          Refresh host files and add new binds in running sandboxes
     destroy [name]  Delete the current project's sandbox (or a named one)
     list            List all sandbox containers
     restart         Restart the current project's sandbox
