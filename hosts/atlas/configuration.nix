@@ -17,7 +17,10 @@
   users.users.nbetm.home = "/Users/nbetm";
 
   # Make the nix bash a legitimate login shell so chsh will accept it
-  environment.shells = [ pkgs.bash ];
+  environment.shells = [
+    pkgs.bash
+    pkgs.zsh
+  ];
 
   # GPG agent
   programs.gnupg.agent.enable = true;
