@@ -106,6 +106,10 @@
       source = ../../configs/ncdu/dot-config/ncdu;
       recursive = true;
     };
+    "rex" = {
+      source = ../../configs/rex/dot-config/rex;
+      recursive = true;
+    };
     "sesh" = {
       source = ../../configs/sesh/dot-config/sesh;
       recursive = true;

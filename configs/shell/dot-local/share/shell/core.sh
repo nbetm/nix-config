@@ -29,7 +29,6 @@ alias df="df -h -P"
 # Text Tools
 # ------------------------------------------------------------------------------
 
-alias cat="bat"
 alias grep="grep --color=auto"
 alias fgrep="fgrep --color=auto"
 alias egrep="egrep --color=auto"
