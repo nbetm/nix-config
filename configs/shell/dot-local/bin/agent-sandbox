@@ -84,10 +84,23 @@ _container_name() {
 # -----------------------------------------------------------------------------
 
 build_image() {
-    _print_header "Building $IMAGE_ALIAS image"
+    local source="$IMAGE_ALIAS"
+    case "${1:-}" in
+        "") ;;
+        --force) source="$INCUS_IMAGE" ;;
+        *)
+            echo "Error: unknown build-image option: $1" >&2
+            return 1
+            ;;
+    esac
+    if ! incus image info "$IMAGE_ALIAS" >/dev/null 2>&1; then
+        source="$INCUS_IMAGE"
+    fi
+
+    _print_header "Building $IMAGE_ALIAS image from $source"
 
     incus delete "$BUILDER" --force 2>/dev/null || true
-    incus launch "$INCUS_IMAGE" "$BUILDER" --profile "$PROFILE"
+    incus launch "$source" "$BUILDER" --profile "$PROFILE"
     _wait_for_container "$BUILDER"
     _wait_for_network "$BUILDER"
 
@@ -105,6 +118,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 # Base packages
 apt-get update
+apt-get full-upgrade -y
 apt-get install -y --no-install-recommends \
     git curl ca-certificates jq make direnv ripgrep build-essential \
     python3 python3-pip sudo neovim less locales tzdata gnupg \
@@ -150,7 +164,7 @@ apt-get update
 apt-get install -y gh
 
 # Terraform
-curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /etc/apt/keyrings/hashicorp-archive-keyring.gpg
+curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --batch --yes --dearmor -o /etc/apt/keyrings/hashicorp-archive-keyring.gpg
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com trixie main" \
     >/etc/apt/sources.list.d/hashicorp.list
 apt update
@@ -174,8 +188,11 @@ tflint --version
 # AWS CLI v2
 curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o /tmp/awscliv2.zip
 unzip -q -o /tmp/awscliv2.zip -d /tmp
-/tmp/aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
+/tmp/aws/install --update --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
 rm -rf /tmp/awscliv2.zip /tmp/aws
+AWS_CURRENT=$(basename "$(readlink -f /usr/local/aws-cli/v2/current)")
+find /usr/local/aws-cli/v2 -mindepth 1 -maxdepth 1 \
+    ! -name current ! -name "$AWS_CURRENT" -exec rm -rf {} +
 aws --version
 
 # gcloud
@@ -202,8 +219,9 @@ rm /tmp/jj.tar.gz
 jj --version
 
 # User matching host identity (nbetm:nbetm, 1000:1000)
-groupadd -g "$HOST_GID" "$HOST_GROUP"
-useradd -u "$HOST_UID" -g "$HOST_GID" -m -s /bin/bash -G sudo,docker "$HOST_USER"
+getent group "$HOST_GROUP" >/dev/null || groupadd -g "$HOST_GID" "$HOST_GROUP"
+id -u "$HOST_USER" >/dev/null 2>&1 ||
+    useradd -u "$HOST_UID" -g "$HOST_GID" -m -s /bin/bash -G sudo,docker "$HOST_USER"
 echo "$HOST_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$HOST_USER"
 chmod 440 /etc/sudoers.d/"$HOST_USER"
 
@@ -221,8 +239,9 @@ sudo -u "$HOST_USER" mkdir -p \
     "/home/$HOST_USER/.aws"
 
 # Cleanup
+apt-get autoremove --purge -y
 apt-get clean
-rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 PROVISION
 
     # User provisioning (as the mapped user)
@@ -237,12 +256,17 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # claude-code (native install)
 curl -fsSL https://claude.ai/install.sh | bash -s stable
+CLAUDE_CURRENT=$(readlink -f "$HOME/.local/bin/claude")
+find "$HOME/.local/share/claude/versions" -mindepth 1 -maxdepth 1 \
+    ! -path "$CLAUDE_CURRENT" -exec rm -rf {} +
+rm -rf "$HOME/.cache"
 
 # Shell environment
 sed -i 's/^#force_color_prompt=yes$/force_color_prompt=yes/' "$HOME/.bashrc"
+grep -qxF '. ~/.bashrc.agent-sandbox' "$HOME/.bashrc" ||
+    printf '\n. ~/.bashrc.agent-sandbox\n' >>"$HOME/.bashrc"
 
-cat >>"$HOME/.bashrc" <<'BASHRC'
-
+cat >"$HOME/.bashrc.agent-sandbox" <<'BASHRC'
 # ----- agent-sandbox environment -----
 export AGENT_SANDBOX=1
 export EDITOR=nvim
@@ -571,7 +595,9 @@ show_usage() {
 Usage: agent-sandbox <command>
 
 Commands:
-    build-image     Build the agent-base Incus image
+    build-image [--force]
+                    Build the agent-base image on top of the last one
+                    (--force starts from a clean Debian image)
     create          Create a sandbox for the current project
     enter           Open a shell in the sandbox (creating it if needed)
     update          Refresh host files in running sandboxes
@@ -590,7 +616,8 @@ main() {
     case "$command" in
         build-image)
             check_incus
-            build_image
+            shift || true
+            build_image "$@"
             ;;
         create)
             check_incus
