@@ -45,6 +45,7 @@ pkgs: with pkgs; [
   lazygit
   ncdu
   pandoc
+  poppler-utils
   presenterm
   u.proton-pass-cli
   ripgrep
