@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+#
+# Description: Bake the base Incus image for agent-sandbox
+#
+# Set options:
+#   e: Stop script if command fails
+#   u: Stop script if unset variable is referenced
+#   o pipefail: If any command in a pipeline fails it all fails
+#
+set -euo pipefail
+
+INCUS_IMAGE="images:debian/13"
+IMAGE_ALIAS="agent-base"
+BUILDER="agent-base-builder"
+PROFILE="agent-sandbox"
+SHARE_DIR="$HOME/.local/share/agent-sandbox"
+
+HOST_UID="$(id -u)"
+HOST_GID="$(id -g)"
+HOST_USER="$(id -un)"
+HOST_GROUP="$(id -gn)"
+
+check_incus() {
+    if ! command -v incus >/dev/null 2>&1; then
+        echo "Error: incus command not found" >&2
+        return 1
+    fi
+    if ! incus list >/dev/null 2>&1; then
+        echo "Error: Cannot connect to Incus. Are you in the incus-admin group?" >&2
+        return 1
+    fi
+}
+
+wait_for_network() {
+    local container="$1"
+    local max_wait=60 waited=0
+    echo -n "Waiting for network in $container... "
+    while ! incus exec "$container" -- ping -c1 1.1.1.1 &>/dev/null; do
+        sleep 1
+        waited=$((waited + 1))
+        if [[ $waited -ge $max_wait ]]; then
+            echo "timeout!"
+            return 1
+        fi
+    done
+    echo "done!"
+}
+
+bake() {
+    local source="$1"
+    echo "==> Baking $IMAGE_ALIAS image from $source"
+
+    incus delete "$BUILDER" --force 2>/dev/null || true
+    incus launch "$source" "$BUILDER" --profile "$PROFILE"
+    wait_for_network "$BUILDER"
+
+    incus exec "$BUILDER" \
+        --env HOST_UID="$HOST_UID" \
+        --env HOST_GID="$HOST_GID" \
+        --env HOST_USER="$HOST_USER" \
+        --env HOST_GROUP="$HOST_GROUP" \
+        -- bash -s <"$SHARE_DIR/provision-root.sh"
+
+    # incus exec --user leaves HOME unset
+    incus exec "$BUILDER" \
+        --user "$HOST_UID" --group "$HOST_GID" \
+        --cwd "/home/$HOST_USER" --env HOME="/home/$HOST_USER" \
+        -- bash -s <"$SHARE_DIR/provision-user.sh"
+
+    incus stop "$BUILDER"
+
+    # incus publish refuses an alias that already exists
+    incus image delete "$IMAGE_ALIAS" 2>/dev/null || true
+    incus publish "$BUILDER" --alias "$IMAGE_ALIAS" \
+        description="Agent sandbox base ($(date -I))"
+    incus delete "$BUILDER"
+    incus image list "$IMAGE_ALIAS"
+
+    echo "done!"
+}
+
+show_usage() {
+    cat <<EOF
+Usage: agent-sandbox-bake [--force]
+
+Bake the $IMAGE_ALIAS image on top of the last one.
+
+Options:
+    --force     Start from a clean $INCUS_IMAGE image
+    -h, --help  Show this help message
+
+EOF
+}
+
+main() {
+    local source="$IMAGE_ALIAS"
+    case "${1:-}" in
+        "") ;;
+        --force) source="$INCUS_IMAGE" ;;
+        -h | --help)
+            show_usage
+            return 0
+            ;;
+        *)
+            echo "Error: unknown option: $1" >&2
+            echo
+            show_usage
+            exit 1
+            ;;
+    esac
+
+    check_incus
+    if ! incus image info "$IMAGE_ALIAS" >/dev/null 2>&1; then
+        source="$INCUS_IMAGE"
+    fi
+    bake "$source"
+}
+
+main "$@"

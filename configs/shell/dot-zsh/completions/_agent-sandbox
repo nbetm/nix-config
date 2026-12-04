@@ -12,8 +12,8 @@ _agent_sandbox_completion() {
         command)
             local -a commands
             commands=(
-                'build-image:Build the agent-base Incus image'
                 'create:Create a sandbox for the current project'
+                'mounts:Show the binds create would add for the current project'
                 "enter:Open a shell in the current project's sandbox"
                 "restart:Restart the current project's sandbox"
                 'stop:Stop a sandbox (cwd, or a named one)'

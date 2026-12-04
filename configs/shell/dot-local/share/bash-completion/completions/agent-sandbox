@@ -5,7 +5,7 @@ _agent_sandbox() {
     local cur prev cmds
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD - 1]}"
-    cmds="build-image create enter restart stop update destroy list help"
+    cmds="create mounts enter restart stop update destroy list help"
 
     # First word: complete the subcommand.
     if [[ $COMP_CWORD -eq 1 ]]; then

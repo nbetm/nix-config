@@ -138,7 +138,7 @@ alias anspc="ansible-playbook --diff --check"
 # Agent sandbox (Incus dev containers)
 # ------------------------------------------------------------------------------
 
-alias asb="agent-sandbox build-image"
+alias asb="agent-sandbox-bake"
 alias asc="agent-sandbox create"
 alias ase="agent-sandbox enter"
 alias asr="agent-sandbox restart"

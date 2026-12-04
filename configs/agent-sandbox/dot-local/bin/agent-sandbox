@@ -1,0 +1,453 @@
+#!/usr/bin/env bash
+#
+# Description: Manage Incus dev-container sandboxes for Claude Code
+#
+# Set options:
+#   e: Stop script if command fails
+#   u: Stop script if unset variable is referenced
+#   o pipefail: If any command in a pipeline fails it all fails
+#
+set -euo pipefail
+
+# -----------------------------------------------------------------------------
+# Constants
+# -----------------------------------------------------------------------------
+
+IMAGE_ALIAS="agent-base"
+PROFILE="agent-sandbox"
+
+HOST_UID="$(id -u)"
+HOST_GID="$(id -g)"
+HOST_USER="$(id -un)"
+
+# -----------------------------------------------------------------------------
+# Helpers
+# -----------------------------------------------------------------------------
+
+_print_header() { echo "==> $1"; }
+
+check_incus() {
+    if ! command -v incus >/dev/null 2>&1; then
+        echo "Error: incus command not found" >&2
+        return 1
+    fi
+    if ! incus list >/dev/null 2>&1; then
+        echo "Error: Cannot connect to Incus. Are you in the incus-admin group?" >&2
+        return 1
+    fi
+}
+
+_wait_for_container() {
+    local container="$1"
+    local max_wait=30 waited=0
+    while ! incus exec "$container" -- true >/dev/null 2>&1; do
+        sleep 1
+        waited=$((waited + 1))
+        if [[ $waited -ge $max_wait ]]; then
+            echo "Error: $container did not become ready" >&2
+            return 1
+        fi
+    done
+}
+
+_wait_for_network() {
+    local container="$1"
+    local max_wait=60 waited=0
+    echo -n "Waiting for network in $container... "
+    while ! incus exec "$container" -- ping -c1 1.1.1.1 &>/dev/null; do
+        sleep 1
+        waited=$((waited + 1))
+        if [[ $waited -ge $max_wait ]]; then
+            echo "timeout!"
+            return 1
+        fi
+    done
+    echo "done!"
+}
+
+_container_name() {
+    local raw
+    raw=$(basename "$(realpath .)")
+    raw="${raw#.}"    # strip leading dot
+    raw="${raw//_/-}" # underscores -> hyphens
+    raw="${raw,,}"    # lowercase
+    echo "${raw}-sandbox"
+}
+
+# -----------------------------------------------------------------------------
+# create
+# -----------------------------------------------------------------------------
+
+_project_dirs() {
+    local project="$1" spec="$2" parent name
+    local -a names
+    parent=$(dirname "$project")
+    echo "$project"
+    IFS=: read -ra names <<<"$spec"
+    for name in "${names[@]}"; do
+        if [[ -z "$name" || "$name" == */* || "$name" == . || "$name" == .. ]]; then
+            echo "Error: AGENT_SANDBOX_PROJECTS_EXTRA entry '$name' is not a directory name" >&2
+            return 1
+        fi
+        if [[ ! -d "$parent/$name" ]]; then
+            echo "Error: AGENT_SANDBOX_PROJECTS_EXTRA entry '$name' not found at $parent/$name" >&2
+            return 1
+        fi
+        echo "$parent/$name"
+    done
+}
+
+_bind() { printf '%s\t%s\t%s\t%s\n' "$@"; }
+
+_ro_bind() {
+    local name="$1" path="$2"
+    if [[ ! -e "$path" ]]; then
+        echo "Warning: $path not found, skipping RO bind ($name)" >&2
+        return 0
+    fi
+    _bind "$name" "$path" "$path" ro
+}
+
+_mounts() {
+    local project="$1" notes_dir="" enc dir name
+    shift
+
+    # Workspace (RW, shifted) at the matching host path
+    _bind workspace "$project" "$project" rw
+
+    # Shared notes dir. Follow the project's own .notes symlink into the vault
+    # (see `seton link`) and bind the resolved target at its real path. The
+    # symlink rides along inside the workspace bind. It only resolves in the
+    # container if its target is mounted at the identical path.
+    if [[ -d "$project/.notes" ]]; then
+        notes_dir=$(realpath "$project/.notes")
+        _bind notes "$notes_dir" "$notes_dir" rw
+    else
+        echo "Warning: $project/.notes not found, skipping notes bind" >&2
+    fi
+
+    # Claude project session dir (RW, shifted), which also persists memory and
+    # history
+    enc=${project//\//-}
+    _bind claude-projects "$HOME/.claude/projects/$enc" "$HOME/.claude/projects/$enc" rw
+
+    for dir in "$@"; do
+        name=$(basename "$dir")
+        _bind "extra-$name" "$dir" "$dir" rw
+        enc=${dir//\//-}
+        _bind "extra-$name-claude" "$HOME/.claude/projects/$enc" "$HOME/.claude/projects/$enc" rw
+        if [[ -e "$dir/.notes" && "$(realpath "$dir/.notes")" != "$notes_dir" ]]; then
+            echo "Warning: $dir/.notes resolves outside the notes bind, skipping" >&2
+        fi
+    done
+
+    # Claude credential store (RW, shifted)
+    _bind claude-auth "$HOME/.claude/auth" "$HOME/.claude/auth" rw
+
+    # Read-only config binds (matched paths, shift so host-1000 files read as nbetm)
+    _ro_bind claude-md "$HOME/.claude/CLAUDE.md"
+    _ro_bind claude-agents "$HOME/.claude/agents"
+    _ro_bind claude-cmds "$HOME/.claude/commands"
+    _ro_bind claude-inst "$HOME/.claude/instructions"
+    _ro_bind claude-skills "$HOME/.claude/skills"
+    _ro_bind claude-plugins "$HOME/.claude/plugins"
+    _ro_bind gitconfig "$HOME/.config/git/config"
+    _ro_bind gitignore "$HOME/.config/git/ignore"
+    _ro_bind jj-config "$HOME/.config/jj/config.toml"
+    _ro_bind delta "$HOME/.config/delta/themes.gitconfig"
+    _ro_bind direnvrc "$HOME/.config/direnv/direnvrc"
+    _ro_bind direnv-config "$HOME/.config/direnv/direnv.toml"
+    _ro_bind gh-token "$HOME/.config/gh/pat-ro"
+    _ro_bind cf-token "$HOME/.config/cf/pat-ro"
+    _ro_bind px-completion "$HOME/.local/share/bash-completion/completions/px"
+
+    # AWS creds staged by agent-sandbox-aws-creds, mounted read-only as ~/.aws
+    if [[ -d "$HOME/.aws/agent-sandbox" ]]; then
+        _bind aws "$HOME/.aws/agent-sandbox" "$HOME/.aws" ro
+    else
+        echo "Warning: ~/.aws/agent-sandbox not found (run agent-sandbox-aws-creds), skipping aws bind" >&2
+    fi
+}
+
+_launch_config() {
+    jq -Rn '{devices: [inputs | split("\t") | {
+        key: .[0],
+        value: ({type: "disk", source: .[1], path: .[2], shift: "true"}
+            + if .[3] == "ro" then {readonly: "true"} else {} end)
+    }] | from_entries}'
+}
+
+# Copies, not binds. Every writer here replaces the file by rename, and a file
+# bind mount pins the original inode. The container would serve the pre-edit
+# copy forever.
+_push_host_files() {
+    local container="$1" f
+    local -A files=(
+        ["$HOME/.claude/keybindings.json"]=644
+        ["$HOME/.claude.json"]=644
+        ["$HOME/.config/nvim/colors/nord-deep.lua"]=644
+    )
+    for f in "${!files[@]}"; do
+        if [[ -f "$f" ]]; then
+            incus file push --create-dirs "$f" "$container$f" \
+                --uid "$HOST_UID" --gid "$HOST_GID" --mode "${files[$f]}"
+        else
+            echo "Warning: $f not found, skipping push" >&2
+        fi
+    done
+
+    # The box runs claude under bypassPermissions, where an explicit `ask` rule
+    # still prompts.
+    if [[ -f "$HOME/.claude/settings.json" ]]; then
+        jq 'del(.permissions)' "$HOME/.claude/settings.json" |
+            incus file push - "$container/home/$HOST_USER/.claude/settings.json" \
+                --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+    else
+        echo "Warning: $HOME/.claude/settings.json not found, skipping push" >&2
+    fi
+
+    if [[ -f "$HOME/.config/agent-sandbox/bashrc" ]]; then
+        incus file push "$HOME/.config/agent-sandbox/bashrc" \
+            "$container/home/$HOST_USER/.bashrc.agent-sandbox" \
+            --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+    else
+        echo "Warning: $HOME/.config/agent-sandbox/bashrc not found, skipping push" >&2
+    fi
+
+    # The host's init.lua needs plugins the box lacks. The Claude prompt editor is
+    # the only nvim that renders here, where the built-in colorscheme would paint
+    # over the terminal background.
+    printf 'pcall(vim.cmd.colorscheme, "nord-deep")\n' |
+        incus file push - "$container/home/$HOST_USER/.config/nvim/init.lua" \
+            --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+}
+
+create_sandbox() {
+    local project_path container dirs_out plan config source mode dir
+    local -a dirs
+    project_path=$(realpath .)
+    container=$(_container_name)
+
+    if incus info "$container" >/dev/null 2>&1; then
+        echo "Sandbox $container already exists. Run: agent-sandbox enter" >&2
+        return 1
+    fi
+
+    dirs_out=$(_project_dirs "$project_path" "${AGENT_SANDBOX_PROJECTS_EXTRA:-}")
+    mapfile -t dirs <<<"$dirs_out"
+    plan=$(_mounts "${dirs[@]}")
+    config=$(_launch_config <<<"$plan")
+
+    _print_header "Creating sandbox $container"
+
+    while IFS=$'\t' read -r _ source _ mode; do
+        if [[ "$mode" == rw ]]; then
+            mkdir -p "$source"
+        fi
+    done <<<"$plan"
+
+    incus launch "$IMAGE_ALIAS" "$container" --profile "$PROFILE" <<<"$config"
+    _wait_for_container "$container"
+
+    # Copy-in the host files that can't be bound
+    _push_host_files "$container"
+
+    # Tell the box where to cd on login
+    echo "$project_path" | incus file push - \
+        "$container/home/$HOST_USER/.config/agent-sandbox/workspace" \
+        --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+
+    # Pre-authorize the workspace's .envrc so direnv loads it on entry
+    for dir in "${dirs[@]}"; do
+        if [[ -f "$dir/.envrc" ]]; then
+            incus exec "$container" \
+                --user "$HOST_UID" --group "$HOST_GID" \
+                --env HOME="/home/$HOST_USER" \
+                -- direnv allow "$dir" ||
+                echo "Warning: could not direnv-allow $dir" >&2
+        fi
+    done
+
+    _wait_for_network "$container"
+
+    echo "Sandbox $container ready"
+}
+
+show_mounts() {
+    local dirs_out
+    local -a dirs
+    dirs_out=$(_project_dirs "$(realpath .)" "${AGENT_SANDBOX_PROJECTS_EXTRA:-}")
+    mapfile -t dirs <<<"$dirs_out"
+    _mounts "${dirs[@]}" | column -t -s $'\t'
+}
+
+# -----------------------------------------------------------------------------
+# enter
+# -----------------------------------------------------------------------------
+
+_push_terminfo() {
+    local container="$1"
+    [[ -n "${TERM:-}" ]] || return 0
+    if ! infocmp -x "$TERM" >/dev/null 2>&1; then
+        echo "Warning: no terminfo for TERM=$TERM on host, skipping push" >&2
+        return 0
+    fi
+    infocmp -x "$TERM" |
+        incus exec "$container" -- tic -x -o /etc/terminfo - \
+            2> >(grep -v 'older tic versions may treat the description field as an alias' >&2) ||
+        echo "Warning: could not install terminfo for TERM=$TERM" >&2
+}
+
+enter_sandbox() {
+    local container
+    container=$(_container_name)
+    # Create on first use. Subsequent enters just attach.
+    if ! incus info "$container" >/dev/null 2>&1; then
+        create_sandbox
+    fi
+    incus start "$container" 2>/dev/null || true
+    _wait_for_container "$container"
+    _push_terminfo "$container"
+    # su - (not `incus exec --user`) so the login initializes supplementary groups
+    # (docker, sudo). --user/--group alone sets only uid + primary gid.
+    incus exec "$container" -- su - "$HOST_USER"
+}
+
+# -----------------------------------------------------------------------------
+# destroy / list
+# -----------------------------------------------------------------------------
+
+destroy_sandbox() {
+    local container="${1:-$(_container_name)}"
+    _print_header "Destroying sandbox $container"
+    if ! incus info "$container" >/dev/null 2>&1; then
+        echo "Not found: $container"
+        return 0
+    fi
+    incus delete "$container" --force
+    echo "Deleted $container"
+}
+
+list_sandboxes() {
+    incus list -f compact '.*-sandbox'
+}
+
+# -----------------------------------------------------------------------------
+# restart / stop
+# -----------------------------------------------------------------------------
+
+restart_sandbox() {
+    local container
+    container=$(_container_name)
+    if ! incus info "$container" >/dev/null 2>&1; then
+        echo "Not found: $container (run: agent-sandbox create)" >&2
+        return 1
+    fi
+    _print_header "Restarting sandbox $container"
+    # restart a running box, or start it if it's stopped
+    incus restart "$container" 2>/dev/null || incus start "$container"
+    _wait_for_container "$container"
+    echo "Restarted $container"
+}
+
+stop_sandbox() {
+    local container="${1:-$(_container_name)}"
+    if ! incus info "$container" >/dev/null 2>&1; then
+        echo "Not found: $container" >&2
+        return 1
+    fi
+    _print_header "Stopping sandbox $container"
+    incus stop "$container"
+    echo "Stopped $container"
+}
+
+# -----------------------------------------------------------------------------
+# update
+# -----------------------------------------------------------------------------
+
+update_sandboxes() {
+    _print_header "Refreshing sandboxes"
+    local containers c
+    containers=$(incus list --format csv -c n status=running '.*-sandbox')
+    if [[ -z "$containers" ]]; then
+        echo "No running sandbox containers found."
+        return 0
+    fi
+    for c in $containers; do
+        _push_host_files "$c"
+        echo "Refreshed $c"
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Usage / dispatch
+# -----------------------------------------------------------------------------
+
+show_usage() {
+    cat <<EOF
+Usage: agent-sandbox <command>
+
+Commands:
+    create          Create a sandbox for the current project
+    mounts          Show the binds create would add for the current project
+    enter           Open a shell in the sandbox (creating it if needed)
+    update          Refresh host files in running sandboxes
+    destroy [name]  Delete the current project's sandbox (or a named one)
+    list            List all sandbox containers
+    restart         Restart the current project's sandbox
+    stop [name]     Stop the current project's sandbox (or a named one)
+    help            Show this help message
+
+EOF
+}
+
+main() {
+    local command="${1:-}"
+
+    case "$command" in
+        create)
+            check_incus
+            create_sandbox
+            ;;
+        mounts)
+            show_mounts
+            ;;
+        enter)
+            check_incus
+            enter_sandbox
+            ;;
+        update)
+            check_incus
+            update_sandboxes
+            ;;
+        destroy)
+            check_incus
+            shift || true
+            destroy_sandbox "$@"
+            ;;
+        list)
+            check_incus
+            list_sandboxes
+            ;;
+        restart)
+            check_incus
+            restart_sandbox
+            ;;
+        stop)
+            check_incus
+            shift || true
+            stop_sandbox "$@"
+            ;;
+        help | --help | -h | "")
+            show_usage
+            ;;
+        *)
+            echo "Error: Unknown command: $command" >&2
+            echo
+            show_usage
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

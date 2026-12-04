@@ -25,13 +25,21 @@
     ".mdformat.toml".source = ../../configs/mdformat/dot-mdformat.toml;
 
     # Shell scripts and bins
-    ".local/bin/agent-sandbox".source = ../../configs/shell/dot-local/bin/agent-sandbox;
-    ".local/bin/agent-sandbox-aws-creds".source =
-      ../../configs/shell/dot-local/bin/agent-sandbox-aws-creds;
     ".local/bin/seton".source = ../../configs/shell/dot-local/bin/seton;
     ".local/bin/ytdl".source = ../../configs/shell/dot-local/bin/ytdl;
     ".local/share/shell" = {
       source = ../../configs/shell/dot-local/share/shell;
+      recursive = true;
+    };
+
+    # Agent sandbox
+    ".local/bin/agent-sandbox".source = ../../configs/agent-sandbox/dot-local/bin/agent-sandbox;
+    ".local/bin/agent-sandbox-bake".source =
+      ../../configs/agent-sandbox/dot-local/bin/agent-sandbox-bake;
+    ".local/bin/agent-sandbox-aws-creds".source =
+      ../../configs/agent-sandbox/dot-local/bin/agent-sandbox-aws-creds;
+    ".local/share/agent-sandbox" = {
+      source = ../../configs/agent-sandbox/dot-local/share/agent-sandbox;
       recursive = true;
     };
 
@@ -65,6 +73,10 @@
 
   # XDG config files
   xdg.configFile = {
+    "agent-sandbox" = {
+      source = ../../configs/agent-sandbox/dot-config/agent-sandbox;
+      recursive = true;
+    };
     "bat" = {
       source = ../../configs/bat/dot-config/bat;
       recursive = true;
