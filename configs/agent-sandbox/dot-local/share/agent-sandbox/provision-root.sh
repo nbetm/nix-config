@@ -26,7 +26,8 @@ apt-get full-upgrade -y
 apt-get install -y --no-install-recommends \
     git curl ca-certificates jq make direnv ripgrep build-essential \
     python3 python3-pip sudo neovim less locales tzdata gnupg \
-    bash-completion git-delta shellcheck shfmt unzip ncurses-term poppler-utils
+    bash-completion git-delta shellcheck shfmt unzip ncurses-term poppler-utils \
+    rsync
 
 # Locale + timezone (mirror nixos-common.nix)
 sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
