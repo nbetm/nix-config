@@ -26,6 +26,18 @@ name = "weekly-updates"
 path = "~/seton/projects/px/weekly-updates"
 
 [[session]]
+name = "px-home"
+path = "~/projects/px/home"
+
+[[session]]
+name = "px-home1"
+path = "~/projects/px/home1"
+
+[[session]]
+name = "px-home2"
+path = "~/projects/px/home2"
+
+[[session]]
 name = "px-cli"
 path = "~/projects/px/cli"
 
