@@ -302,19 +302,18 @@ local prefix = "ctrl+space"
 local function bind_prefix(key, action, args) rex.bind(prefix .. ">" .. key, action, args) end
 local function bind_mode(mode, key, action, args) rex.bind(mode .. "/" .. key, action, args) end
 
-bind_prefix(prefix, "pane.send_key", { key = prefix })
+bind_prefix("space", "pane.send_key", { key = prefix })
 
 for direction, letter in pairs(vim_keys) do
-  bind_prefix(letter, "pane.focus", { direction = direction })
+  bind_prefix("ctrl+" .. letter, "pane.focus", { direction = direction })
 end
 
-bind_prefix("enter", "pane.zoom")
-bind_prefix("z", "pane.zoom")
-bind_prefix("s", "pane.split", { direction = "down" })
-bind_prefix("v", "pane.split", { direction = "right" })
-bind_prefix("x", "pane.close")
-bind_prefix("n", "client.tab.new")
-bind_prefix("t", "client.tab.new")
+bind_prefix(prefix, "pane.zoom")
+bind_prefix("ctrl+s", "pane.split", { direction = "down" })
+bind_prefix("ctrl+v", "pane.split", { direction = "right" })
+bind_prefix("ctrl+x", "pane.close")
+bind_prefix("ctrl+n", "client.tab.new")
+bind_prefix("ctrl+t", "client.tab.new")
 bind_prefix("shift+]", "client.tab.next")
 bind_prefix("shift+[", "client.tab.previous")
 bind_prefix(".", "client.tab.next")
@@ -324,20 +323,20 @@ bind_prefix("shift+9", "session.previous")
 bind_prefix("tab", "pane_last")
 bind_prefix("shift+.", "pane_swap_next")
 bind_prefix("shift+,", "pane_swap_previous")
-bind_prefix("p", "pane.paste")
-bind_prefix("m", "pane_minimize")
+bind_prefix("ctrl+p", "pane.paste")
+bind_prefix("ctrl+m", "pane_minimize")
 bind_prefix("shift+1", "pane.move_to_new_tab")
 bind_prefix("shift+2", "pane.move_to_tab")
-bind_prefix("f", "scratch_float")
-bind_prefix("a", "client.sidebar.activity.toggle")
-bind_prefix("e>s", "session.rename")
-bind_prefix("e>t", "client.tab.rename")
-bind_prefix("e>p", "pane.rename")
-bind_prefix("w", "pane_restore_minimized")
+bind_prefix("ctrl+f", "scratch_float")
+bind_prefix("ctrl+a", "client.sidebar.activity.toggle")
+bind_prefix("shift+e>s", "session.rename")
+bind_prefix("shift+e>t", "client.tab.rename")
+bind_prefix("shift+e>p", "pane.rename")
+bind_prefix("ctrl+w", "pane_restore_minimized")
 bind_prefix("shift+r", "client.config.reload")
 bind_prefix("ctrl+e", "pane.balance")
 bind_prefix("ctrl+g", "lazygit_float")
-bind_prefix("ctrl+j", "jjui_float")
+bind_prefix("ctrl+u", "jjui_float")
 bind_prefix("ctrl+o", "project_open")
 bind_prefix("[", "pane.copy_mode.enter")
 
@@ -347,7 +346,7 @@ end
 
 -- Resize Mode
 rex.mode("resize", { exclusive = true })
-bind_prefix("r", "client.mode.enter", { name = "resize" })
+bind_prefix("ctrl+r", "client.mode.enter", { name = "resize" })
 for direction, letter in pairs(vim_keys) do
   for _, key in ipairs({ direction, letter }) do
     bind_mode("resize", key, "pane.resize", { direction = direction, amount = 5 })
