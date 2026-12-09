@@ -210,6 +210,37 @@ rex.action({
   run = restore_minimized,
 })
 
+local function rotate_minimized(ctx, step)
+  local _, current, window = find_by_id(ctx.block_id)
+  if not current or current.kind ~= "tiled" then error("focus a pane in the layout to rotate", 0) end
+
+  local queue = {}
+  for _, layer in ipairs(window.layers) do
+    local block = layer.blocks[1]
+    if layer.state == "minimized" and block and not float_labels[block.label] then table.insert(queue, layer) end
+  end
+  if #queue == 0 then error("no minimized panes in this tab", 0) end
+
+  local layer = step > 0 and queue[1] or queue[#queue]
+  local incoming = layer.blocks[1].block_id
+  must("swap_blocks", rex.session.swap_blocks({ block_id = ctx.block_id, other_block_id = incoming }))
+  must("set_layer_state", rex.session.set_layer_state({ layer_id = layer.layer_id, state = "minimized" }))
+  local reorder = step > 0 and rex.session.raise_layer or rex.session.lower_layer
+  must("reorder layer", reorder({ layer_id = layer.layer_id }))
+  rex.session.focus_block({ block_id = incoming })
+end
+
+rex.action({
+  name = "pane_rotate_next",
+  title = "Rotate In Next Minimized Pane",
+  run = function(ctx) rotate_minimized(ctx, 1) end,
+})
+rex.action({
+  name = "pane_rotate_previous",
+  title = "Rotate In Previous Minimized Pane",
+  run = function(ctx) rotate_minimized(ctx, -1) end,
+})
+
 -- Projects
 local function load_projects()
   local ok, list = pcall(require, "projects")
@@ -333,6 +364,8 @@ bind_prefix("shift+e>s", "session.rename")
 bind_prefix("shift+e>t", "client.tab.rename")
 bind_prefix("shift+e>p", "pane.rename")
 bind_prefix("ctrl+w", "pane_restore_minimized")
+bind_prefix("ctrl+d", "pane_rotate_next")
+bind_prefix("shift+d", "pane_rotate_previous")
 bind_prefix("shift+r", "client.config.reload")
 bind_prefix("ctrl+e", "pane.balance")
 bind_prefix("ctrl+g", "lazygit_float")
