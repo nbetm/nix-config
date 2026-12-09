@@ -1,0 +1,3 @@
+mounts:
+  - location: /nix/store
+    writable: false

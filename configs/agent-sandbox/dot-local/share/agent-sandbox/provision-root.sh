@@ -12,7 +12,7 @@
 #
 set -euo pipefail
 
-: "${HOST_UID:?}" "${HOST_GID:?}" "${HOST_USER:?}" "${HOST_GROUP:?}"
+: "${SANDBOX_UID:?}" "${SANDBOX_GID:?}" "${SANDBOX_USER:?}" "${SANDBOX_GROUP:?}" "${SANDBOX_HOME:?}"
 
 JJ_VERSION="v0.47.1"
 TFLINT_VERSION="v0.66.0"
@@ -127,24 +127,25 @@ rm /tmp/jj.tar.gz
 jj --version
 
 # User matching host identity (nbetm:nbetm, 1000:1000)
-getent group "$HOST_GROUP" >/dev/null || groupadd -g "$HOST_GID" "$HOST_GROUP"
-id -u "$HOST_USER" >/dev/null 2>&1 ||
-    useradd -u "$HOST_UID" -g "$HOST_GID" -m -s /bin/bash -G sudo,docker "$HOST_USER"
-echo "$HOST_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$HOST_USER"
-chmod 440 /etc/sudoers.d/"$HOST_USER"
+getent group "$SANDBOX_GROUP" >/dev/null || groupadd -g "$SANDBOX_GID" "$SANDBOX_GROUP"
+mkdir -p "$(dirname "$SANDBOX_HOME")"
+id -u "$SANDBOX_USER" >/dev/null 2>&1 ||
+    useradd -u "$SANDBOX_UID" -g "$SANDBOX_GID" -d "$SANDBOX_HOME" -m -s /bin/bash -G sudo,docker "$SANDBOX_USER"
+echo "$SANDBOX_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$SANDBOX_USER"
+chmod 440 /etc/sudoers.d/"$SANDBOX_USER"
 
 # uv dirs off the workspace
 mkdir -p /opt/venv /opt/uv-cache
-chown "$HOST_UID:$HOST_GID" /opt/venv /opt/uv-cache
+chown "$SANDBOX_UID:$SANDBOX_GID" /opt/venv /opt/uv-cache
 
 # Pre-create config dirs so create-time mounts/copies land with correct ownership
-sudo -u "$HOST_USER" mkdir -p \
-    "/home/$HOST_USER/.claude" \
-    "/home/$HOST_USER/.config/gh" \
-    "/home/$HOST_USER/.config/jj" \
-    "/home/$HOST_USER/.config/agent-sandbox" \
-    "/home/$HOST_USER/.claude/auth" \
-    "/home/$HOST_USER/.aws"
+sudo -u "$SANDBOX_USER" mkdir -p \
+    "$SANDBOX_HOME/.claude" \
+    "$SANDBOX_HOME/.config/gh" \
+    "$SANDBOX_HOME/.config/jj" \
+    "$SANDBOX_HOME/.config/agent-sandbox" \
+    "$SANDBOX_HOME/.claude/auth" \
+    "$SANDBOX_HOME/.aws"
 
 # Cleanup
 apt-get autoremove --purge -y

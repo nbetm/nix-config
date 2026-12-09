@@ -13,12 +13,18 @@ set -euo pipefail
 # Constants
 # -----------------------------------------------------------------------------
 
-IMAGE_ALIAS="agent-base"
-INCUS_PROFILE="${INCUS_PROFILE:-agent-sandbox}"
+SHARE_DIR="$HOME/.local/share/agent-sandbox"
 
-HOST_UID="$(id -u)"
-HOST_GID="$(id -g)"
-HOST_USER="$(id -un)"
+# shellcheck source=SCRIPTDIR/../share/agent-sandbox/agent-sandbox-common.sh
+source "$SHARE_DIR/agent-sandbox-common.sh"
+
+if [[ "$(uname -s)" == Darwin ]]; then
+    BIND_SHIFT=false
+    SANDBOX_HOST=host.lima.internal
+else
+    BIND_SHIFT=true
+    SANDBOX_HOST=10.0.100.1
+fi
 
 # -----------------------------------------------------------------------------
 # Helpers
@@ -26,37 +32,8 @@ HOST_USER="$(id -un)"
 
 _print_header() { echo "==> $1"; }
 
-check_incus() {
-    if ! command -v incus >/dev/null 2>&1; then
-        echo "Error: incus command not found" >&2
-        return 1
-    fi
-    if ! incus list >/dev/null 2>&1; then
-        echo "Error: Cannot connect to Incus. Are you in the incus-admin group?" >&2
-        return 1
-    fi
-}
-
-_wait_until() {
-    local timeout="$1" what="$2" deadline
-    shift 2
-    deadline=$((SECONDS + timeout))
-    until "$@" >/dev/null 2>&1; do
-        if ((SECONDS >= deadline)); then
-            echo "Error: timed out after ${timeout}s waiting for $what" >&2
-            return 1
-        fi
-        sleep 1
-    done
-}
-
 _wait_for_container() {
     _wait_until 30 "$1" incus exec "$1" -- true
-}
-
-_wait_for_network() {
-    echo -n "Waiting for network in $1... "
-    _wait_until 60 "network in $1" incus exec "$1" -- ping -c1 -W1 1.1.1.1 && echo "done!"
 }
 
 _container_name() {
@@ -164,9 +141,10 @@ _mounts() {
 }
 
 _launch_config() {
-    jq -Rn '{devices: [inputs | split("\t") | {
+    jq -Rn --arg shift "$BIND_SHIFT" '{devices: [inputs | split("\t") | {
         key: .[0],
-        value: ({type: "disk", source: .[1], path: .[2], shift: "true"}
+        value: ({type: "disk", source: .[1], path: .[2]}
+            + if $shift == "true" then {shift: "true"} else {} end
             + if .[3] == "ro" then {readonly: "true"} else {} end)
     }] | from_entries}'
 }
@@ -184,7 +162,7 @@ _push_host_files() {
     for f in "${!files[@]}"; do
         if [[ -f "$f" ]]; then
             incus file push --create-dirs "$f" "$container$f" \
-                --uid "$HOST_UID" --gid "$HOST_GID" --mode "${files[$f]}"
+                --uid "$SANDBOX_UID" --gid "$SANDBOX_GID" --mode "${files[$f]}"
         else
             echo "Warning: $f not found, skipping push" >&2
         fi
@@ -194,26 +172,30 @@ _push_host_files() {
     # still prompts.
     if [[ -f "$HOME/.claude/settings.json" ]]; then
         jq 'del(.permissions)' "$HOME/.claude/settings.json" |
-            incus file push - "$container/home/$HOST_USER/.claude/settings.json" \
-                --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+            incus file push - "$container$HOME/.claude/settings.json" \
+                --uid "$SANDBOX_UID" --gid "$SANDBOX_GID" --mode 644
     else
         echo "Warning: $HOME/.claude/settings.json not found, skipping push" >&2
     fi
 
     if [[ -f "$HOME/.config/agent-sandbox/bashrc" ]]; then
         incus file push "$HOME/.config/agent-sandbox/bashrc" \
-            "$container/home/$HOST_USER/.bashrc.agent-sandbox" \
-            --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+            "$container$HOME/.bashrc.agent-sandbox" \
+            --uid "$SANDBOX_UID" --gid "$SANDBOX_GID" --mode 644
     else
         echo "Warning: $HOME/.config/agent-sandbox/bashrc not found, skipping push" >&2
     fi
+
+    echo "$SANDBOX_HOST" | incus file push - \
+        "$container$HOME/.config/agent-sandbox/host" \
+        --uid "$SANDBOX_UID" --gid "$SANDBOX_GID" --mode 644
 
     # The host's init.lua needs plugins the box lacks. The Claude prompt editor is
     # the only nvim that renders here, where the built-in colorscheme would paint
     # over the terminal background.
     printf 'pcall(vim.cmd.colorscheme, "nord-deep")\n' |
-        incus file push - "$container/home/$HOST_USER/.config/nvim/init.lua" \
-            --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+        incus file push - "$container$HOME/.config/nvim/init.lua" \
+            --uid "$SANDBOX_UID" --gid "$SANDBOX_GID" --mode 644
 }
 
 create_sandbox() {
@@ -248,15 +230,15 @@ create_sandbox() {
 
     # Tell the box where to cd on login
     echo "$project_path" | incus file push - \
-        "$container/home/$HOST_USER/.config/agent-sandbox/workspace" \
-        --uid "$HOST_UID" --gid "$HOST_GID" --mode 644
+        "$container$HOME/.config/agent-sandbox/workspace" \
+        --uid "$SANDBOX_UID" --gid "$SANDBOX_GID" --mode 644
 
     # Pre-authorize the workspace's .envrc so direnv loads it on entry
     for dir in "${dirs[@]}"; do
         if [[ -f "$dir/.envrc" ]]; then
             incus exec "$container" \
-                --user "$HOST_UID" --group "$HOST_GID" \
-                --env HOME="/home/$HOST_USER" \
+                --user "$SANDBOX_UID" --group "$SANDBOX_GID" \
+                --env HOME="$HOME" \
                 -- direnv allow "$dir" ||
                 echo "Warning: could not direnv-allow $dir" >&2
         fi
@@ -304,7 +286,7 @@ enter_sandbox() {
     _push_terminfo "$container"
     # su - (not `incus exec --user`) so the login initializes supplementary groups
     # (docker, sudo). --user/--group alone sets only uid + primary gid.
-    incus exec "$container" -- su - "$HOST_USER"
+    incus exec "$container" -- su - "$SANDBOX_USER"
 }
 
 # -----------------------------------------------------------------------------
@@ -405,7 +387,10 @@ _sync_mounts() {
                 if [[ "$mode" == rw ]]; then
                     mkdir -p "$source"
                 fi
-                opts=(source="$source" path="$path" shift=true)
+                opts=(source="$source" path="$path")
+                if [[ "$BIND_SHIFT" == true ]]; then
+                    opts+=(shift=true)
+                fi
                 if [[ "$mode" == ro ]]; then
                     opts+=(readonly=true)
                 fi

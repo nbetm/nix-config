@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # ----- agent-sandbox environment -----
 export AGENT_SANDBOX=1
+export AGENT_SANDBOX_HOST="$(cat ~/.config/agent-sandbox/host 2>/dev/null)"
 export EDITOR=nvim
 export COLORTERM=truecolor
 export PATH="$HOME/.local/bin:/opt/venv/bin:$PATH"

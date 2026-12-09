@@ -20,5 +20,9 @@
     "kitty/themes/nord-deep.conf".source = ../../configs/kitty/dot-config/kitty/themes/nord-deep.conf;
     "kitty/os.conf".source = ../../configs/kitty/dot-config/kitty/os-darwin.conf;
     "kitty/.helix".source = ../../configs/kitty/dot-config/kitty/.helix;
+
+    # Colima
+    "colima/_lima/_config/override.yaml".source =
+      ../../configs/colima/dot-config/colima/_lima/_config/override.yaml;
   };
 }

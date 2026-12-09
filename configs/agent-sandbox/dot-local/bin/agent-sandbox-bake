@@ -9,41 +9,14 @@
 #
 set -euo pipefail
 
-INCUS_IMAGE="images:debian/13"
-INCUS_PROFILE="${INCUS_PROFILE:-agent-sandbox}"
-IMAGE_ALIAS="agent-base"
-BUILDER="agent-base-builder"
 SHARE_DIR="$HOME/.local/share/agent-sandbox"
 
-HOST_UID="$(id -u)"
-HOST_GID="$(id -g)"
-HOST_USER="$(id -un)"
-HOST_GROUP="$(id -gn)"
+# shellcheck source=SCRIPTDIR/../share/agent-sandbox/agent-sandbox-common.sh
+source "$SHARE_DIR/agent-sandbox-common.sh"
 
-check_incus() {
-    if ! command -v incus >/dev/null 2>&1; then
-        echo "Error: incus command not found" >&2
-        return 1
-    fi
-    if ! incus list >/dev/null 2>&1; then
-        echo "Error: Cannot connect to Incus. Are you in the incus-admin group?" >&2
-        return 1
-    fi
-}
-
-wait_for_network() {
-    local container="$1" deadline=$((SECONDS + 60))
-    echo -n "Waiting for network in $container... "
-    until incus exec "$container" -- ping -c1 -W1 1.1.1.1 &>/dev/null; do
-        if ((SECONDS >= deadline)); then
-            echo
-            echo "Error: timed out after 60s waiting for network in $container" >&2
-            return 1
-        fi
-        sleep 1
-    done
-    echo "done!"
-}
+INCUS_IMAGE="images:debian/13"
+BUILDER="agent-base-builder"
+SANDBOX_GROUP="$SANDBOX_USER"
 
 bake() {
     local source="$1"
@@ -51,19 +24,20 @@ bake() {
 
     incus delete "$BUILDER" --force 2>/dev/null || true
     incus launch "$source" "$BUILDER" --profile "$INCUS_PROFILE"
-    wait_for_network "$BUILDER"
+    _wait_for_network "$BUILDER"
 
     incus exec "$BUILDER" \
-        --env HOST_UID="$HOST_UID" \
-        --env HOST_GID="$HOST_GID" \
-        --env HOST_USER="$HOST_USER" \
-        --env HOST_GROUP="$HOST_GROUP" \
+        --env SANDBOX_UID="$SANDBOX_UID" \
+        --env SANDBOX_GID="$SANDBOX_GID" \
+        --env SANDBOX_USER="$SANDBOX_USER" \
+        --env SANDBOX_GROUP="$SANDBOX_GROUP" \
+        --env SANDBOX_HOME="$HOME" \
         -- bash -s <"$SHARE_DIR/provision-root.sh"
 
     # incus exec --user leaves HOME unset
     incus exec "$BUILDER" \
-        --user "$HOST_UID" --group "$HOST_GID" \
-        --cwd "/home/$HOST_USER" --env HOME="/home/$HOST_USER" \
+        --user "$SANDBOX_UID" --group "$SANDBOX_GID" \
+        --cwd "$HOME" --env HOME="$HOME" \
         -- bash -s <"$SHARE_DIR/provision-user.sh"
 
     incus stop "$BUILDER"
@@ -109,6 +83,10 @@ main() {
     esac
 
     check_incus
+    if ! incus profile show "$INCUS_PROFILE" >/dev/null 2>&1; then
+        echo "==> Creating profile $INCUS_PROFILE"
+        incus profile create "$INCUS_PROFILE" <"$SHARE_DIR/colima-profile.yaml"
+    fi
     if ! incus image info "$IMAGE_ALIAS" >/dev/null 2>&1; then
         source="$INCUS_IMAGE"
     fi
