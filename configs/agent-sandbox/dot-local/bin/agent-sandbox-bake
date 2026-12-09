@@ -10,9 +10,9 @@
 set -euo pipefail
 
 INCUS_IMAGE="images:debian/13"
+INCUS_PROFILE="${INCUS_PROFILE:-agent-sandbox}"
 IMAGE_ALIAS="agent-base"
 BUILDER="agent-base-builder"
-PROFILE="agent-sandbox"
 SHARE_DIR="$HOME/.local/share/agent-sandbox"
 
 HOST_UID="$(id -u)"
@@ -50,7 +50,7 @@ bake() {
     echo "==> Baking $IMAGE_ALIAS image from $source"
 
     incus delete "$BUILDER" --force 2>/dev/null || true
-    incus launch "$source" "$BUILDER" --profile "$PROFILE"
+    incus launch "$source" "$BUILDER" --profile "$INCUS_PROFILE"
     wait_for_network "$BUILDER"
 
     incus exec "$BUILDER" \

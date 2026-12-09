@@ -14,7 +14,7 @@ set -euo pipefail
 # -----------------------------------------------------------------------------
 
 IMAGE_ALIAS="agent-base"
-PROFILE="agent-sandbox"
+INCUS_PROFILE="${INCUS_PROFILE:-agent-sandbox}"
 
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
@@ -240,7 +240,7 @@ create_sandbox() {
         fi
     done <<<"$plan"
 
-    incus launch "$IMAGE_ALIAS" "$container" --profile "$PROFILE" <<<"$config"
+    incus launch "$IMAGE_ALIAS" "$container" --profile "$INCUS_PROFILE" <<<"$config"
     _wait_for_container "$container"
 
     # Copy-in the host files that can't be bound
