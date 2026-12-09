@@ -37,32 +37,26 @@ check_incus() {
     fi
 }
 
-_wait_for_container() {
-    local container="$1"
-    local max_wait=30 waited=0
-    while ! incus exec "$container" -- true >/dev/null 2>&1; do
-        sleep 1
-        waited=$((waited + 1))
-        if [[ $waited -ge $max_wait ]]; then
-            echo "Error: $container did not become ready" >&2
+_wait_until() {
+    local timeout="$1" what="$2" deadline
+    shift 2
+    deadline=$((SECONDS + timeout))
+    until "$@" >/dev/null 2>&1; do
+        if ((SECONDS >= deadline)); then
+            echo "Error: timed out after ${timeout}s waiting for $what" >&2
             return 1
         fi
+        sleep 1
     done
 }
 
+_wait_for_container() {
+    _wait_until 30 "$1" incus exec "$1" -- true
+}
+
 _wait_for_network() {
-    local container="$1"
-    local max_wait=60 waited=0
-    echo -n "Waiting for network in $container... "
-    while ! incus exec "$container" -- ping -c1 1.1.1.1 &>/dev/null; do
-        sleep 1
-        waited=$((waited + 1))
-        if [[ $waited -ge $max_wait ]]; then
-            echo "timeout!"
-            return 1
-        fi
-    done
-    echo "done!"
+    echo -n "Waiting for network in $1... "
+    _wait_until 60 "network in $1" incus exec "$1" -- ping -c1 -W1 1.1.1.1 && echo "done!"
 }
 
 _container_name() {

@@ -32,16 +32,15 @@ check_incus() {
 }
 
 wait_for_network() {
-    local container="$1"
-    local max_wait=60 waited=0
+    local container="$1" deadline=$((SECONDS + 60))
     echo -n "Waiting for network in $container... "
-    while ! incus exec "$container" -- ping -c1 1.1.1.1 &>/dev/null; do
-        sleep 1
-        waited=$((waited + 1))
-        if [[ $waited -ge $max_wait ]]; then
-            echo "timeout!"
+    until incus exec "$container" -- ping -c1 -W1 1.1.1.1 &>/dev/null; do
+        if ((SECONDS >= deadline)); then
+            echo
+            echo "Error: timed out after 60s waiting for network in $container" >&2
             return 1
         fi
+        sleep 1
     done
     echo "done!"
 }
