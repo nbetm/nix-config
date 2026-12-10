@@ -3,12 +3,14 @@
 # Description: Shared constants and helpers for agent-sandbox and agent-sandbox-bake
 #
 
-IMAGE_ALIAS="agent-base"
-INCUS_PROFILE="${INCUS_PROFILE:-agent-sandbox}"
+image_alias="agent-base"
+incus_profile="${INCUS_PROFILE:-agent-sandbox}"
 
-SANDBOX_UID=1000
-SANDBOX_GID=1000
-SANDBOX_USER="$(id -un)"
+sandbox_uid=1000
+sandbox_gid=1000
+sandbox_user="$(id -un)"
+
+_print_header() { echo "==> $1"; }
 
 check_incus() {
     if ! command -v incus >/dev/null 2>&1; then
@@ -32,6 +34,10 @@ _wait_until() {
         fi
         sleep 1
     done
+}
+
+_wait_for_container() {
+    _wait_until 30 "$1" incus exec "$1" -- true
 }
 
 _wait_for_network() {

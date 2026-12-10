@@ -30,5 +30,5 @@ alias de='direnv'
 alias dea='direnv allow'
 alias der='direnv reload'
 
-# cd to the mounted workspace on login (path written by `agent-sandbox create`)
+# agent-sandbox create writes the workspace path
 [[ -f ~/.config/agent-sandbox/workspace ]] && cd "$(cat ~/.config/agent-sandbox/workspace)"

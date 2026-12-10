@@ -9,17 +9,17 @@
 #
 set -euo pipefail
 
-REGION="${AWS_REGION:-us-east-2}"
-STAGE_DIR="${STAGE_DIR:-$HOME/.aws/agent-sandbox}"
-PROFILES=(
+region="${AWS_REGION:-us-east-2}"
+stage_dir="${STAGE_DIR:-$HOME/.aws/agent-sandbox}"
+profiles=(
     px-management-ro
     px-development-ro
     px-production-ro
     px-development-devbox
 )
 
-CREDS_FILE="${STAGE_DIR}/credentials"
-CONFIG_FILE="${STAGE_DIR}/config"
+creds_file="${stage_dir}/credentials"
+config_file="${stage_dir}/config"
 
 show_usage() {
     cat <<EOF
@@ -27,11 +27,11 @@ Usage: agent-sandbox-aws-creds
 
 Stage short-lived AWS credentials for agent sandboxes.
 The script exports each profile below from your SSO session.
-It writes them as a credentials and config pair under ${STAGE_DIR}.
+It writes them as a credentials and config pair under ${stage_dir}.
 agent-sandbox mounts that directory as a read-only ~/.aws in each new sandbox.
 
 Profiles:
-$(printf '  %s\n' "${PROFILES[@]}")
+$(printf '  %s\n' "${profiles[@]}")
 
 Log in first. The shared px-systems SSO session covers every profile.
 
@@ -40,7 +40,7 @@ Log in first. The shared px-systems SSO session covers every profile.
 
 awsl runs this script after every px-* login.
 EOF
-    exit 1
+    exit 0
 }
 
 [[ "${1:-}" =~ ^(-h|--help|help)$ ]] && show_usage
@@ -52,16 +52,16 @@ for cmd in aws jq; do
     fi
 done
 
-mkdir -p "$STAGE_DIR"
-chmod 700 "$STAGE_DIR"
+mkdir -p "$stage_dir"
+chmod 700 "$stage_dir"
 
-# Start fresh so a removed profile never lingers in the staged files
-: >"$CREDS_FILE"
-: >"$CONFIG_FILE"
-chmod 600 "$CREDS_FILE" "$CONFIG_FILE"
+# Truncate so a removed profile doesn't linger
+: >"$creds_file"
+: >"$config_file"
+chmod 600 "$creds_file" "$config_file"
 
 expires=""
-for profile in "${PROFILES[@]}"; do
+for profile in "${profiles[@]}"; do
     echo -n "Staging ${profile}... "
     if ! creds=$(aws configure export-credentials --profile "$profile" 2>/dev/null); then
         echo "failed!"
@@ -70,7 +70,7 @@ for profile in "${PROFILES[@]}"; do
         exit 1
     fi
 
-    cat >>"$CREDS_FILE" <<EOF
+    cat >>"$creds_file" <<EOF
 [${profile}]
 aws_access_key_id = $(jq -r '.AccessKeyId' <<<"$creds")
 aws_secret_access_key = $(jq -r '.SecretAccessKey' <<<"$creds")
@@ -78,9 +78,9 @@ aws_session_token = $(jq -r '.SessionToken' <<<"$creds")
 
 EOF
 
-    cat >>"$CONFIG_FILE" <<EOF
+    cat >>"$config_file" <<EOF
 [profile ${profile}]
-region = ${REGION}
+region = ${region}
 output = json
 
 EOF
@@ -90,4 +90,4 @@ EOF
 done
 
 echo ""
-echo "Staged ${#PROFILES[@]} profiles under ${STAGE_DIR} (expires ${expires})"
+echo "Staged ${#profiles[@]} profiles under ${stage_dir} (expires ${expires})"

@@ -9,45 +9,41 @@
 #
 set -euo pipefail
 
-SHARE_DIR="$HOME/.local/share/agent-sandbox"
+share_dir="$HOME/.local/share/agent-sandbox"
 
-# shellcheck source=SCRIPTDIR/../share/agent-sandbox/agent-sandbox-common.sh
-source "$SHARE_DIR/agent-sandbox-common.sh"
+# shellcheck source=../share/agent-sandbox/agent-sandbox-common.sh
+source "$share_dir/agent-sandbox-common.sh"
 
-INCUS_IMAGE="images:debian/13"
-BUILDER="agent-base-builder"
-SANDBOX_GROUP="$SANDBOX_USER"
+incus_image="images:debian/13"
+builder="agent-base-builder"
 
 bake() {
     local source="$1"
-    echo "==> Baking $IMAGE_ALIAS image from $source"
+    _print_header "Baking $image_alias image from $source"
 
-    incus delete "$BUILDER" --force 2>/dev/null || true
-    incus launch "$source" "$BUILDER" --profile "$INCUS_PROFILE"
-    _wait_for_network "$BUILDER"
+    incus delete "$builder" --force 2>/dev/null || true
+    incus launch "$source" "$builder" --profile "$incus_profile"
+    _wait_for_network "$builder"
 
-    incus exec "$BUILDER" \
-        --env SANDBOX_UID="$SANDBOX_UID" \
-        --env SANDBOX_GID="$SANDBOX_GID" \
-        --env SANDBOX_USER="$SANDBOX_USER" \
-        --env SANDBOX_GROUP="$SANDBOX_GROUP" \
+    incus exec "$builder" \
+        --env SANDBOX_UID="$sandbox_uid" \
+        --env SANDBOX_GID="$sandbox_gid" \
+        --env SANDBOX_USER="$sandbox_user" \
         --env SANDBOX_HOME="$HOME" \
-        -- bash -s <"$SHARE_DIR/provision-root.sh"
+        -- bash -s <"$share_dir/provision-root.sh"
 
     # incus exec --user leaves HOME unset
-    incus exec "$BUILDER" \
-        --user "$SANDBOX_UID" --group "$SANDBOX_GID" \
+    incus exec "$builder" \
+        --user "$sandbox_uid" --group "$sandbox_gid" \
         --cwd "$HOME" --env HOME="$HOME" \
-        -- bash -s <"$SHARE_DIR/provision-user.sh"
+        -- bash -s <"$share_dir/provision-user.sh"
 
-    incus stop "$BUILDER"
+    incus stop "$builder"
 
-    # incus publish refuses an alias that already exists
-    incus image delete "$IMAGE_ALIAS" 2>/dev/null || true
-    incus publish "$BUILDER" --alias "$IMAGE_ALIAS" \
+    incus publish "$builder" --alias "$image_alias" --reuse \
         description="Agent sandbox base ($(date -I))"
-    incus delete "$BUILDER"
-    incus image list "$IMAGE_ALIAS"
+    incus delete "$builder"
+    incus image list "$image_alias"
 
     echo "done!"
 }
@@ -56,20 +52,20 @@ show_usage() {
     cat <<EOF
 Usage: agent-sandbox-bake [--force]
 
-Bake the $IMAGE_ALIAS image on top of the last one.
+Bake the $image_alias image on top of the last one.
 
 Options:
-    --force     Start from a clean $INCUS_IMAGE image
+    --force     Start from a clean $incus_image image
     -h, --help  Show this help message
 
 EOF
 }
 
 main() {
-    local source="$IMAGE_ALIAS"
+    local source="$image_alias"
     case "${1:-}" in
         "") ;;
-        --force) source="$INCUS_IMAGE" ;;
+        --force) source="$incus_image" ;;
         -h | --help)
             show_usage
             return 0
@@ -83,12 +79,12 @@ main() {
     esac
 
     check_incus
-    if ! incus profile show "$INCUS_PROFILE" >/dev/null 2>&1; then
-        echo "==> Creating profile $INCUS_PROFILE"
-        incus profile create "$INCUS_PROFILE" <"$SHARE_DIR/colima-profile.yaml"
+    if ! incus profile show "$incus_profile" >/dev/null 2>&1; then
+        _print_header "Creating profile $incus_profile"
+        incus profile create "$incus_profile" <"$share_dir/colima-profile.yaml"
     fi
-    if ! incus image info "$IMAGE_ALIAS" >/dev/null 2>&1; then
-        source="$INCUS_IMAGE"
+    if ! incus image info "$image_alias" >/dev/null 2>&1; then
+        source="$incus_image"
     fi
     bake "$source"
 }
