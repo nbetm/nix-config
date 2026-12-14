@@ -255,9 +255,26 @@ enter_box() {
     incus exec "$container" -- su - "$box_user"
 }
 
-destroy_box() {
+ssh_box() {
+    local container
+    if [[ "${1:-}" == *-bx ]]; then
+        container="$1"
+        shift
+    else
+        container=$(_container_name)
+    fi
+    if ! _exists "$container"; then
+        echo "Not found: $container (run: bx new)" >&2
+        return 1
+    fi
+    incus start "$container" 2>/dev/null || true
+    _wait_until 30 "sshd in $container" incus exec "$container" -- nc -z localhost 22
+    exec ssh "$container" "$@"
+}
+
+delete_box() {
     local container="${1:-$(_container_name)}"
-    _print_header "Destroying box $container"
+    _print_header "Deleting box $container"
     if ! _exists "$container"; then
         echo "Not found: $container"
         return 0
@@ -425,10 +442,12 @@ Commands:
     enter           Open a shell in the box (creating it if needed)
     mounts          Show the binds new would add for the current project
     update          Refresh host files and add new binds in running boxes
-    destroy [name]  Delete the current project's box (or a named one)
+    delete [name]   Delete the current project's box (or a named one)
     ls              List all boxes
     restart         Restart the current project's box
     stop [name]     Stop the current project's box (or a named one)
+    ssh [name] [args]
+                    SSH into the current project's box (or a named one)
     bake [--force]  Bake the base image on top of the last one
                     (--force starts from a clean Debian image)
     help            Show this help message
@@ -450,10 +469,11 @@ main() {
         enter) enter_box ;;
         mounts) show_mounts ;;
         update) update_boxes ;;
-        destroy) destroy_box "$@" ;;
+        delete) delete_box "$@" ;;
         ls) list_boxes ;;
         restart) restart_box ;;
         stop) stop_box "$@" ;;
+        ssh) ssh_box "$@" ;;
         bake) bake_image "$@" ;;
         help | --help | -h | "")
             show_usage

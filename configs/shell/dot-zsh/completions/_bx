@@ -16,10 +16,11 @@ _bx_completion() {
                 "enter:Open a shell in the current project's box"
                 'mounts:Show the binds new would add for the current project'
                 'update:Refresh host files and add new binds in running boxes'
-                'destroy:Delete a box (cwd, or a named one)'
+                'delete:Delete a box (cwd, or a named one)'
                 'ls:List all boxes'
                 "restart:Restart the current project's box"
                 'stop:Stop a box (cwd, or a named one)'
+                'ssh:SSH into a box (cwd, or a named one)'
                 'bake:Bake the base image'
                 'help:Show this help message'
             )
@@ -28,14 +29,14 @@ _bx_completion() {
         args)
             case $line[1] in
                 stop) _bx_names status=running ;;
-                destroy) _bx_names ;;
+                delete | ssh) _bx_names ;;
                 bake) _arguments '--force[Start from a clean Debian image]' ;;
             esac
             ;;
     esac
 }
 
-# Complete box names. Pass `status=running` to filter (stop); omit for all (destroy).
+# Complete box names. Pass `status=running` to filter (stop); omit for all (delete, ssh).
 _bx_names() {
     (( $+commands[incus] )) || return
     local -a names

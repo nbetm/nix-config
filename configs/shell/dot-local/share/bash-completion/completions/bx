@@ -5,7 +5,7 @@ _bx() {
     local cur prev cmds
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD - 1]}"
-    cmds="new enter mounts update destroy ls restart stop bake help"
+    cmds="new enter mounts update delete ls restart stop ssh bake help"
 
     # First word: complete the subcommand.
     if [[ $COMP_CWORD -eq 1 ]]; then
@@ -13,14 +13,14 @@ _bx() {
         return
     fi
 
-    # Second word completes box names. stop -> running only, destroy -> all.
+    # Second word completes box names. stop -> running only, delete and ssh -> all.
     local names
     case "$prev" in
         stop)
             names=$(incus list --format csv -c n status=running '.*-bx' 2>/dev/null)
             mapfile -t COMPREPLY < <(compgen -W "$names" -- "$cur")
             ;;
-        destroy)
+        delete | ssh)
             names=$(incus list --format csv -c n '.*-bx' 2>/dev/null)
             mapfile -t COMPREPLY < <(compgen -W "$names" -- "$cur")
             ;;
