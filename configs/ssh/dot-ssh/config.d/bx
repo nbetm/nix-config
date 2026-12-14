@@ -1,0 +1,5 @@
+Host *-bx
+    ProxyCommand incus exec %h -- nc localhost 22
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR

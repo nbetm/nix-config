@@ -123,6 +123,15 @@ tar xzf /tmp/jj.tar.gz -C /usr/local/bin/ ./jj
 rm /tmp/jj.tar.gz
 jj --version
 
+# SSH
+apt-get install -y --no-install-recommends openssh-server openssh-client netcat-openbsd
+cat >/etc/ssh/sshd_config.d/bx.conf <<EOF
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+EOF
+systemctl enable ssh
+
 # User
 getent group "$BX_USER" >/dev/null || groupadd -g "$BX_GID" "$BX_USER"
 mkdir -p "$(dirname "$BX_HOME")"
@@ -142,7 +151,9 @@ sudo -u "$BX_USER" mkdir -p \
     "$BX_HOME/.config/jj" \
     "$BX_HOME/.config/bx" \
     "$BX_HOME/.claude/auth" \
-    "$BX_HOME/.aws"
+    "$BX_HOME/.aws" \
+    "$BX_HOME/.ssh"
+chmod 700 "$BX_HOME/.ssh"
 
 # Cleanup
 apt-get autoremove --purge -y

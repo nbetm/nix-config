@@ -35,6 +35,7 @@
 
     # bx
     ".local/bin/bx".source = ../../configs/bx/dot-local/bin/bx;
+    ".ssh/config.d/bx".source = ../../configs/ssh/dot-ssh/config.d/bx;
     ".local/share/bx" = {
       source = ../../configs/bx/dot-local/share/bx;
       recursive = true;

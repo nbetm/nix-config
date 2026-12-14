@@ -154,6 +154,7 @@ _push_host_files() {
         "$HOME/.claude/keybindings.json"
         "$HOME/.claude.json"
         "$HOME/.config/nvim/colors/nord-deep.lua"
+        "$HOME/.ssh/authorized_keys"
     )
     for f in "${files[@]}"; do
         if [[ -f "$f" ]]; then
