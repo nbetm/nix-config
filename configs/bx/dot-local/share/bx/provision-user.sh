@@ -19,7 +19,11 @@ curl -fsSL https://claude.ai/install.sh | bash -s stable
 claude_current=$(readlink -f "$HOME/.local/bin/claude")
 find "$HOME/.local/share/claude/versions" -mindepth 1 -maxdepth 1 \
     ! -path "$claude_current" -exec rm -rf {} +
-rm -rf "$HOME/.cache"
+
+# pi
+curl -fsSL https://pi.dev/install.sh | PATH="$HOME/.local/bin:$PATH" sh
+
+rm -rf "$HOME/.cache" "$HOME/.npm"
 
 # Shell environment
 sed -i 's/^#force_color_prompt=yes$/force_color_prompt=yes/' "$HOME/.bashrc"

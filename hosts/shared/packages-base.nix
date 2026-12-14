@@ -1,10 +1,9 @@
 # Base packages - Core CLI tools available on all systems
 pkgs: with pkgs; [
-  # AI coding agents (from nixpkgs-unstable for fresher releases)
+  # AI coding agents
   u.amp-cli
   u.claude-code
-  # u.codex
-  # u.gemini-cli
+  u.pi-coding-agent
 
   # Editors
   helix
