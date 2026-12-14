@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Description: Provision the agent-sandbox base image as root
+# Description: Provision the bx base image as root
 #
 # Layered bakes rerun this on the previous image. Keep every step idempotent.
 #
@@ -11,7 +11,7 @@
 #
 set -euo pipefail
 
-: "${SANDBOX_UID:?}" "${SANDBOX_GID:?}" "${SANDBOX_USER:?}" "${SANDBOX_HOME:?}"
+: "${BX_UID:?}" "${BX_GID:?}" "${BX_USER:?}" "${BX_HOME:?}"
 
 jj_version="v0.47.1"
 tflint_version="v0.66.0"
@@ -124,25 +124,25 @@ rm /tmp/jj.tar.gz
 jj --version
 
 # User
-getent group "$SANDBOX_USER" >/dev/null || groupadd -g "$SANDBOX_GID" "$SANDBOX_USER"
-mkdir -p "$(dirname "$SANDBOX_HOME")"
-id -u "$SANDBOX_USER" >/dev/null 2>&1 ||
-    useradd -u "$SANDBOX_UID" -g "$SANDBOX_GID" -d "$SANDBOX_HOME" -m -s /bin/bash -G sudo,docker "$SANDBOX_USER"
-echo "$SANDBOX_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$SANDBOX_USER"
-chmod 440 /etc/sudoers.d/"$SANDBOX_USER"
+getent group "$BX_USER" >/dev/null || groupadd -g "$BX_GID" "$BX_USER"
+mkdir -p "$(dirname "$BX_HOME")"
+id -u "$BX_USER" >/dev/null 2>&1 ||
+    useradd -u "$BX_UID" -g "$BX_GID" -d "$BX_HOME" -m -s /bin/bash -G sudo,docker "$BX_USER"
+echo "$BX_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$BX_USER"
+chmod 440 /etc/sudoers.d/"$BX_USER"
 
 # uv dirs off the workspace
 mkdir -p /opt/venv /opt/uv-cache
-chown "$SANDBOX_UID:$SANDBOX_GID" /opt/venv /opt/uv-cache
+chown "$BX_UID:$BX_GID" /opt/venv /opt/uv-cache
 
 # Pre-create so binds and pushes don't create these as root
-sudo -u "$SANDBOX_USER" mkdir -p \
-    "$SANDBOX_HOME/.claude" \
-    "$SANDBOX_HOME/.config/gh" \
-    "$SANDBOX_HOME/.config/jj" \
-    "$SANDBOX_HOME/.config/agent-sandbox" \
-    "$SANDBOX_HOME/.claude/auth" \
-    "$SANDBOX_HOME/.aws"
+sudo -u "$BX_USER" mkdir -p \
+    "$BX_HOME/.claude" \
+    "$BX_HOME/.config/gh" \
+    "$BX_HOME/.config/jj" \
+    "$BX_HOME/.config/bx" \
+    "$BX_HOME/.claude/auth" \
+    "$BX_HOME/.aws"
 
 # Cleanup
 apt-get autoremove --purge -y

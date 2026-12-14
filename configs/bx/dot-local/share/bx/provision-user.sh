@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Description: Provision the agent-sandbox base image as the mapped user
+# Description: Provision the bx base image as the mapped user
 #
 # Layered bakes rerun this on the previous image. Keep every step idempotent.
 #
@@ -23,6 +23,6 @@ rm -rf "$HOME/.cache"
 
 # Shell environment
 sed -i 's/^#force_color_prompt=yes$/force_color_prompt=yes/' "$HOME/.bashrc"
-# agent-sandbox pushes this file on create and update
-grep -qxF '. ~/.bashrc.agent-sandbox' "$HOME/.bashrc" ||
-    printf '\n. ~/.bashrc.agent-sandbox\n' >>"$HOME/.bashrc"
+# bx pushes this file on new and update
+grep -qxF '. ~/.bashrc.bx' "$HOME/.bashrc" ||
+    printf '\n. ~/.bashrc.bx\n' >>"$HOME/.bashrc"

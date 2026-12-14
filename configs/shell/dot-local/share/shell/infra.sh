@@ -95,8 +95,8 @@ awsl() {
 
     export AWS_PROFILE="$choice"
 
-    # px-systems logins refresh the staged creds for agent sandboxes
-    [[ "$choice" == px-* ]] && command -v agent-sandbox-aws-creds >/dev/null && agent-sandbox-aws-creds
+    # px-systems logins refresh the staged creds
+    [[ "$choice" == px-* ]] && command -v aws-stage-creds >/dev/null && aws-stage-creds
 }
 
 # ------------------------------------------------------------------------------
@@ -135,14 +135,14 @@ alias ansp="ansible-playbook --diff"
 alias anspc="ansible-playbook --diff --check"
 
 # ------------------------------------------------------------------------------
-# Agent sandbox (Incus dev containers)
+# bx (Incus dev containers)
 # ------------------------------------------------------------------------------
 
-alias asb="agent-sandbox-bake"
-alias asc="agent-sandbox create"
-alias ase="agent-sandbox enter"
-alias asr="agent-sandbox restart"
-alias ass="agent-sandbox stop"
-alias asu="agent-sandbox update"
-alias asd="agent-sandbox destroy"
-alias asl="agent-sandbox list"
+alias bxb="bx bake"
+alias bxn="bx new"
+alias bxe="bx enter"
+alias bxr="bx restart"
+alias bxs="bx stop"
+alias bxu="bx update"
+alias bxd="bx destroy"
+alias bxl="bx ls"

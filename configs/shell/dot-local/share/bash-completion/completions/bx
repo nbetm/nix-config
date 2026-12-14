@@ -1,11 +1,11 @@
 # vim: set ft=sh :
 # shellcheck shell=bash
 
-_agent_sandbox() {
+_bx() {
     local cur prev cmds
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD - 1]}"
-    cmds="create mounts enter restart stop update destroy list help"
+    cmds="new enter mounts update destroy ls restart stop bake help"
 
     # First word: complete the subcommand.
     if [[ $COMP_CWORD -eq 1 ]]; then
@@ -13,17 +13,20 @@ _agent_sandbox() {
         return
     fi
 
-    # Second word completes container names. stop -> running only, destroy -> all.
+    # Second word completes box names. stop -> running only, destroy -> all.
     local names
     case "$prev" in
         stop)
-            names=$(incus list --format csv -c n status=running '.*-sandbox' 2>/dev/null)
+            names=$(incus list --format csv -c n status=running '.*-bx' 2>/dev/null)
             mapfile -t COMPREPLY < <(compgen -W "$names" -- "$cur")
             ;;
         destroy)
-            names=$(incus list --format csv -c n '.*-sandbox' 2>/dev/null)
+            names=$(incus list --format csv -c n '.*-bx' 2>/dev/null)
             mapfile -t COMPREPLY < <(compgen -W "$names" -- "$cur")
+            ;;
+        bake)
+            mapfile -t COMPREPLY < <(compgen -W "--force" -- "$cur")
             ;;
     esac
 }
-complete -F _agent_sandbox agent-sandbox
+complete -F _bx bx

@@ -14,7 +14,7 @@ help: ## Show help for each of the Makefile recipes
 # ------------------------------------------------------------------------------
 
 # Shell dotfile targets
-BASH_DOTFILES := configs/shell/dot-bashrc configs/shell/dot-bash_profile configs/shell/dot-blerc
+BASH_DOTFILES := configs/shell/dot-bashrc configs/shell/dot-bash_profile configs/shell/dot-blerc configs/bx/dot-config/bx/bashrc
 SH_SCRIPTS := $(shell git ls-files 'configs/*.sh')
 BIN_SCRIPTS := $(shell git ls-files 'configs/*/dot-local/bin/*' | xargs grep -l '^\#!/.*bash' 2>/dev/null)
 ALL_SHELL := $(BASH_DOTFILES) $(SH_SCRIPTS) $(BIN_SCRIPTS)

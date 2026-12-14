@@ -1,4 +1,4 @@
-description: Sandbox for Claude Code with nested Docker
+description: Container with nested Docker
 config:
   security.nesting: "true"
   security.syscalls.intercept.mknod: "true"

@@ -28,7 +28,7 @@
   environment.variables.LIBVIRT_DEFAULT_URI = "qemu:///system";
 
   # incusd (root) needs a subuid/subgid grant covering 1000 so the
-  # agent-sandbox profile's `raw.idmap uid/gid 1000 1000` is permitted by
+  # bx profile's `raw.idmap uid/gid 1000 1000` is permitted by
   # newuidmap. The incus module already grants root the large 1000000+ range
   # (see /etc/subuid). This appends the single id 1000 it's missing.
   users.users.root.subUidRanges = [
@@ -97,8 +97,8 @@
             name = "default";
           }
           {
-            name = "agent-sandbox";
-            description = "Sandbox for Claude Code with nested Docker";
+            name = "bx";
+            description = "Container with nested Docker";
             config = {
               "security.nesting" = "true";
               "security.syscalls.intercept.mknod" = "true";

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Description: Manage Incus dev-container sandboxes
+# Description: Manage Incus dev-container boxes
 #
 # Set options:
 #   e: Stop script if command fails
@@ -9,24 +9,66 @@
 #
 set -euo pipefail
 
-share_dir="$HOME/.local/share/agent-sandbox"
+share_dir="$HOME/.local/share/bx"
+config_dir="$HOME/.config/bx"
 
-# shellcheck source=../share/agent-sandbox/agent-sandbox-common.sh
-source "$share_dir/agent-sandbox-common.sh"
+image_alias="bx-base"
+incus_image="images:debian/13"
+incus_profile="${BX_PROFILE:-bx}"
+builder="bx-base-builder"
+
+box_uid=1000
+box_gid=1000
+box_user="$(id -un)"
 
 if [[ "$(uname -s)" == Darwin ]]; then
     bind_shift=false
-    sandbox_host=host.lima.internal
+    box_host=host.lima.internal
 else
     bind_shift=true
-    sandbox_host=10.0.100.1
+    box_host=10.0.100.1
 fi
+
+_print_header() { echo "==> $1"; }
+
+check_incus() {
+    if ! command -v incus >/dev/null 2>&1; then
+        echo "Error: incus command not found" >&2
+        return 1
+    fi
+    if ! incus list >/dev/null 2>&1; then
+        echo "Error: Cannot connect to Incus. Are you in the incus-admin group?" >&2
+        return 1
+    fi
+}
+
+_wait_until() {
+    local timeout="$1" what="$2" deadline
+    shift 2
+    deadline=$((SECONDS + timeout))
+    until "$@" >/dev/null 2>&1; do
+        if ((SECONDS >= deadline)); then
+            echo "Error: timed out after ${timeout}s waiting for $what" >&2
+            return 1
+        fi
+        sleep 1
+    done
+}
+
+_wait_for_container() {
+    _wait_until 30 "$1" incus exec "$1" -- true
+}
+
+_wait_for_network() {
+    echo -n "Waiting for network in $1... "
+    _wait_until 60 "network in $1" incus exec "$1" -- ping -c1 -W1 1.1.1.1 && echo "done!"
+}
 
 _exists() { incus info "$1" >/dev/null 2>&1; }
 
 _push() {
     incus file push --create-dirs "$1" "$2" \
-        --uid "$sandbox_uid" --gid "$sandbox_gid" --mode 644
+        --uid "$box_uid" --gid "$box_gid" --mode 644
 }
 
 _add_device() {
@@ -50,7 +92,7 @@ _container_name() {
     raw="${raw#.}"
     raw="${raw//_/-}"
     raw="${raw,,}"
-    echo "${raw}-sandbox"
+    echo "${raw}-bx"
 }
 
 _bind() { printf '%s\t%s\t%s\t%s\n' "$@"; }
@@ -98,14 +140,14 @@ _mounts() {
     _ro_bind cf-token "$HOME/.config/cf/pat-ro"
     _ro_bind px-completion "$HOME/.local/share/bash-completion/completions/px"
 
-    if [[ -d "$HOME/.aws/agent-sandbox" ]]; then
-        _bind aws "$HOME/.aws/agent-sandbox" "$HOME/.aws" ro
+    if [[ -d "$HOME/.aws/staged" ]]; then
+        _bind aws "$HOME/.aws/staged" "$HOME/.aws" ro
     else
-        echo "Warning: ~/.aws/agent-sandbox not found (run agent-sandbox-aws-creds), skipping aws bind" >&2
+        echo "Warning: ~/.aws/staged not found (run aws-stage-creds), skipping aws bind" >&2
     fi
 }
 
-# Copy these instead of binding them. Atomic writes on the host break file binds.
+# Copy instead of bind. Atomic writes on the host leave a bind on the old file.
 _push_host_files() {
     local container="$1" f
     local -a files=(
@@ -129,32 +171,32 @@ _push_host_files() {
         echo "Warning: $HOME/.claude/settings.json not found, skipping push" >&2
     fi
 
-    if [[ -f "$HOME/.config/agent-sandbox/bashrc" ]]; then
-        _push "$HOME/.config/agent-sandbox/bashrc" "$container$HOME/.bashrc.agent-sandbox"
+    if [[ -f "$config_dir/bashrc" ]]; then
+        _push "$config_dir/bashrc" "$container$HOME/.bashrc.bx"
     else
-        echo "Warning: $HOME/.config/agent-sandbox/bashrc not found, skipping push" >&2
+        echo "Warning: $config_dir/bashrc not found, skipping push" >&2
     fi
 
-    echo "$sandbox_host" | _push - "$container$HOME/.config/agent-sandbox/host"
+    echo "$box_host" | _push - "$container$HOME/.config/bx/host"
 
     # The default colorscheme would paint over the terminal background.
     printf 'pcall(vim.cmd.colorscheme, "nord-deep")\n' |
         _push - "$container$HOME/.config/nvim/init.lua"
 }
 
-create_sandbox() {
+new_box() {
     local project_path container plan name source path mode
     project_path=$(realpath .)
     container=$(_container_name)
 
     if _exists "$container"; then
-        echo "Sandbox $container already exists. Run: agent-sandbox enter" >&2
+        echo "Box $container already exists. Run: bx enter" >&2
         return 1
     fi
 
     plan=$(_mounts "$project_path")
 
-    _print_header "Creating sandbox $container"
+    _print_header "Creating box $container"
 
     incus init "$image_alias" "$container" --profile "$incus_profile"
     while IFS=$'\t' read -r name source path mode; do
@@ -166,11 +208,11 @@ create_sandbox() {
     _push_host_files "$container"
 
     # The box's bashrc cds here on login
-    echo "$project_path" | _push - "$container$HOME/.config/agent-sandbox/workspace"
+    echo "$project_path" | _push - "$container$HOME/.config/bx/workspace"
 
     if [[ -f "$project_path/.envrc" ]]; then
         incus exec "$container" \
-            --user "$sandbox_uid" --group "$sandbox_gid" \
+            --user "$box_uid" --group "$box_gid" \
             --env HOME="$HOME" \
             -- direnv allow "$project_path" ||
             echo "Warning: could not direnv-allow $project_path" >&2
@@ -178,7 +220,7 @@ create_sandbox() {
 
     _wait_for_network "$container"
 
-    echo "Sandbox $container ready"
+    echo "Box $container ready"
 }
 
 show_mounts() {
@@ -198,23 +240,23 @@ _push_terminfo() {
         echo "Warning: could not install terminfo for TERM=$TERM" >&2
 }
 
-enter_sandbox() {
+enter_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        create_sandbox
+        new_box
     fi
     incus start "$container" 2>/dev/null || true
     _wait_for_container "$container"
     _push_terminfo "$container"
     # incus exec --user sets only uid and primary gid. su - also loads the
     # docker and sudo groups.
-    incus exec "$container" -- su - "$sandbox_user"
+    incus exec "$container" -- su - "$box_user"
 }
 
-destroy_sandbox() {
+destroy_box() {
     local container="${1:-$(_container_name)}"
-    _print_header "Destroying sandbox $container"
+    _print_header "Destroying box $container"
     if ! _exists "$container"; then
         echo "Not found: $container"
         return 0
@@ -223,30 +265,30 @@ destroy_sandbox() {
     echo "Deleted $container"
 }
 
-list_sandboxes() {
-    incus list -f compact '.*-sandbox'
+list_boxes() {
+    incus list -f compact '.*-bx'
 }
 
-restart_sandbox() {
+restart_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        echo "Not found: $container (run: agent-sandbox create)" >&2
+        echo "Not found: $container (run: bx new)" >&2
         return 1
     fi
-    _print_header "Restarting sandbox $container"
+    _print_header "Restarting box $container"
     incus restart "$container" 2>/dev/null || incus start "$container"
     _wait_for_container "$container"
     echo "Restarted $container"
 }
 
-stop_sandbox() {
+stop_box() {
     local container="${1:-$(_container_name)}"
     if ! _exists "$container"; then
         echo "Not found: $container" >&2
         return 1
     fi
-    _print_header "Stopping sandbox $container"
+    _print_header "Stopping box $container"
     incus stop "$container"
     echo "Stopped $container"
 }
@@ -304,12 +346,12 @@ _sync_mounts() {
     done <<<"$changes"
 }
 
-update_sandboxes() {
-    _print_header "Refreshing sandboxes"
+update_boxes() {
+    _print_header "Refreshing boxes"
     local containers c
-    containers=$(incus list --format csv -c n status=running '.*-sandbox')
+    containers=$(incus list --format csv -c n status=running '.*-bx')
     if [[ -z "$containers" ]]; then
-        echo "No running sandbox containers found."
+        echo "No running boxes found."
         return 0
     fi
     for c in $containers; do
@@ -319,19 +361,75 @@ update_sandboxes() {
     done
 }
 
+_bake() {
+    local source="$1"
+    _print_header "Baking $image_alias image from $source"
+
+    incus delete "$builder" --force 2>/dev/null || true
+    incus launch "$source" "$builder" --profile "$incus_profile"
+    _wait_for_network "$builder"
+
+    incus exec "$builder" \
+        --env BX_UID="$box_uid" \
+        --env BX_GID="$box_gid" \
+        --env BX_USER="$box_user" \
+        --env BX_HOME="$HOME" \
+        -- bash -s <"$share_dir/provision-root.sh"
+
+    # incus exec --user leaves HOME unset
+    incus exec "$builder" \
+        --user "$box_uid" --group "$box_gid" \
+        --cwd "$HOME" --env HOME="$HOME" \
+        -- bash -s <"$share_dir/provision-user.sh"
+
+    incus stop "$builder"
+
+    incus publish "$builder" --alias "$image_alias" --reuse \
+        description="bx base ($(date -I))"
+    incus delete "$builder"
+    incus image list "$image_alias"
+
+    echo "done!"
+}
+
+bake_image() {
+    local source="$image_alias"
+    case "${1:-}" in
+        "") ;;
+        --force) source="$incus_image" ;;
+        *)
+            echo "Error: unknown bake option: $1" >&2
+            echo
+            show_usage
+            exit 1
+            ;;
+    esac
+
+    if ! incus profile show "$incus_profile" >/dev/null 2>&1; then
+        _print_header "Creating profile $incus_profile"
+        incus profile create "$incus_profile" <"$share_dir/colima-profile.yaml"
+    fi
+    if ! incus image info "$image_alias" >/dev/null 2>&1; then
+        source="$incus_image"
+    fi
+    _bake "$source"
+}
+
 show_usage() {
     cat <<EOF
-Usage: agent-sandbox <command>
+Usage: bx <command>
 
 Commands:
-    create          Create a sandbox for the current project
-    mounts          Show the binds create would add for the current project
-    enter           Open a shell in the sandbox (creating it if needed)
-    update          Refresh host files and add new binds in running sandboxes
-    destroy [name]  Delete the current project's sandbox (or a named one)
-    list            List all sandboxes
-    restart         Restart the current project's sandbox
-    stop [name]     Stop the current project's sandbox (or a named one)
+    new             Create a box for the current project
+    enter           Open a shell in the box (creating it if needed)
+    mounts          Show the binds new would add for the current project
+    update          Refresh host files and add new binds in running boxes
+    destroy [name]  Delete the current project's box (or a named one)
+    ls              List all boxes
+    restart         Restart the current project's box
+    stop [name]     Stop the current project's box (or a named one)
+    bake [--force]  Bake the base image on top of the last one
+                    (--force starts from a clean Debian image)
     help            Show this help message
 
 EOF
@@ -347,14 +445,15 @@ main() {
     esac
 
     case "$command" in
-        create) create_sandbox ;;
+        new) new_box ;;
+        enter) enter_box ;;
         mounts) show_mounts ;;
-        enter) enter_sandbox ;;
-        update) update_sandboxes ;;
-        destroy) destroy_sandbox "$@" ;;
-        list) list_sandboxes ;;
-        restart) restart_sandbox ;;
-        stop) stop_sandbox "$@" ;;
+        update) update_boxes ;;
+        destroy) destroy_box "$@" ;;
+        ls) list_boxes ;;
+        restart) restart_box ;;
+        stop) stop_box "$@" ;;
+        bake) bake_image "$@" ;;
         help | --help | -h | "")
             show_usage
             ;;

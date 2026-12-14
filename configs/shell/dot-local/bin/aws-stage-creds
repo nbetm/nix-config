@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Description: Stage short-lived AWS credentials for agent sandboxes
+# Description: Stage short-lived AWS credentials from SSO
 #
 # Set options:
 #   e: Stop script if command fails
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 region="${AWS_REGION:-us-east-2}"
-stage_dir="${STAGE_DIR:-$HOME/.aws/agent-sandbox}"
+stage_dir="${STAGE_DIR:-$HOME/.aws/staged}"
 profiles=(
     px-management-ro
     px-development-ro
@@ -23,12 +23,12 @@ config_file="${stage_dir}/config"
 
 show_usage() {
     cat <<EOF
-Usage: agent-sandbox-aws-creds
+Usage: aws-stage-creds
 
-Stage short-lived AWS credentials for agent sandboxes.
+Stage short-lived AWS credentials.
 The script exports each profile below from your SSO session.
 It writes them as a credentials and config pair under ${stage_dir}.
-agent-sandbox mounts that directory as a read-only ~/.aws in each new sandbox.
+bx mounts that directory as a read-only ~/.aws in each new box.
 
 Profiles:
 $(printf '  %s\n' "${profiles[@]}")
@@ -36,7 +36,7 @@ $(printf '  %s\n' "${profiles[@]}")
 Log in first. The shared px-systems SSO session covers every profile.
 
   aws sso login --profile px-management
-  agent-sandbox-aws-creds
+  aws-stage-creds
 
 awsl runs this script after every px-* login.
 EOF
