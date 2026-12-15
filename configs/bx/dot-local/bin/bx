@@ -11,6 +11,7 @@ set -euo pipefail
 
 share_dir="$HOME/.local/share/bx"
 config_dir="$HOME/.config/bx"
+aws_dir="$HOME/.aws/staged"
 
 image_alias="bx-base"
 incus_image="images:debian/13"
@@ -65,6 +66,11 @@ _wait_for_network() {
 }
 
 _exists() { incus info "$1" >/dev/null 2>&1; }
+
+_ensure_aws_dir() {
+    mkdir -p "$aws_dir"
+    chmod 700 "$aws_dir"
+}
 
 _push() {
     incus file push --create-dirs "$1" "$2" \
@@ -140,11 +146,7 @@ _mounts() {
     _ro_bind cf-token "$HOME/.config/cf/pat-ro"
     _ro_bind px-completion "$HOME/.local/share/bash-completion/completions/px"
 
-    if [[ -d "$HOME/.aws/staged" ]]; then
-        _bind aws "$HOME/.aws/staged" "$HOME/.aws" ro
-    else
-        echo "Warning: ~/.aws/staged not found (run aws-stage-creds), skipping aws bind" >&2
-    fi
+    _bind aws "$aws_dir" "$HOME/.aws" ro
 }
 
 # Copy instead of bind. Atomic writes on the host leave a bind on the old file.
@@ -195,11 +197,12 @@ new_box() {
         return 1
     fi
 
+    _ensure_aws_dir
     plan=$(_mounts "$project_path")
 
     _print_header "Creating box $container"
 
-    incus init "$image_alias" "$container" --profile "$incus_profile"
+    incus init "$image_alias" "$container" --profile "$incus_profile" </dev/null
     while IFS=$'\t' read -r name source path mode; do
         _add_device "$container" "$name" "$source" "$path" "$mode" >/dev/null
     done <<<"$plan"
@@ -367,6 +370,7 @@ _sync_mounts() {
 update_boxes() {
     _print_header "Refreshing boxes"
     local containers c
+    _ensure_aws_dir
     containers=$(incus list --format csv -c n status=running '.*-bx')
     if [[ -z "$containers" ]]; then
         echo "No running boxes found."
