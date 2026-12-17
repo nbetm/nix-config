@@ -187,7 +187,7 @@ _push_host_files() {
         _push - "$container$HOME/.config/nvim/init.lua"
 }
 
-new_box() {
+create_box() {
     local project_path container plan name source path mode
     project_path=$(realpath .)
     container=$(_container_name)
@@ -248,7 +248,7 @@ enter_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        new_box
+        create_box
     fi
     incus start "$container" 2>/dev/null || true
     _wait_for_container "$container"
@@ -267,7 +267,7 @@ ssh_box() {
         container=$(_container_name)
     fi
     if ! _exists "$container"; then
-        echo "Not found: $container (run: bx new)" >&2
+        echo "Not found: $container (run: bx create)" >&2
         return 1
     fi
     incus start "$container" 2>/dev/null || true
@@ -294,7 +294,7 @@ restart_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        echo "Not found: $container (run: bx new)" >&2
+        echo "Not found: $container (run: bx create)" >&2
         return 1
     fi
     _print_header "Restarting box $container"
@@ -442,9 +442,9 @@ show_usage() {
 Usage: bx <command>
 
 Commands:
-    new             Create a box for the current project
+    create          Create a box for the current project
     enter           Open a shell in the box (creating it if needed)
-    mounts          Show the binds new would add for the current project
+    mounts          Show the binds create would add for the current project
     update          Refresh host files and add new binds in running boxes
     delete [name]   Delete the current project's box (or a named one)
     ls              List all boxes
@@ -469,7 +469,7 @@ main() {
     esac
 
     case "$command" in
-        new) new_box ;;
+        create) create_box ;;
         enter) enter_box ;;
         mounts) show_mounts ;;
         update) update_boxes ;;

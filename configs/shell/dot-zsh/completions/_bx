@@ -12,9 +12,9 @@ _bx_completion() {
         command)
             local -a commands
             commands=(
-                'new:Create a box for the current project'
+                'create:Create a box for the current project'
                 "enter:Open a shell in the current project's box"
-                'mounts:Show the binds new would add for the current project'
+                'mounts:Show the binds create would add for the current project'
                 'update:Refresh host files and add new binds in running boxes'
                 'delete:Delete a box (cwd, or a named one)'
                 'ls:List all boxes'

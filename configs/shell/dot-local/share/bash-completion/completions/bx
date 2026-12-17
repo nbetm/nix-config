@@ -5,7 +5,7 @@ _bx() {
     local cur prev cmds
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD - 1]}"
-    cmds="new enter mounts update delete ls restart stop ssh bake help"
+    cmds="create enter mounts update delete ls restart stop ssh bake help"
 
     # First word: complete the subcommand.
     if [[ $COMP_CWORD -eq 1 ]]; then

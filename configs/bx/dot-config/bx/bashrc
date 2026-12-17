@@ -33,7 +33,7 @@ alias de='direnv'
 alias dea='direnv allow'
 alias der='direnv reload'
 
-# bx new writes the workspace path
+# bx create writes the workspace path
 if [[ -f ~/.config/bx/workspace ]]; then
     cd "$(cat ~/.config/bx/workspace)" || return
 fi

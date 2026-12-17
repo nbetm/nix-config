@@ -139,7 +139,7 @@ alias anspc="ansible-playbook --diff --check"
 # ------------------------------------------------------------------------------
 
 alias bxb="bx bake"
-alias bxn="bx new"
+alias bxc="bx create"
 alias bxe="bx enter"
 alias bxr="bx restart"
 alias bxs="bx stop"
