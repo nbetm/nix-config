@@ -187,7 +187,7 @@ _push_host_files() {
         _push - "$container$HOME/.config/nvim/init.lua"
 }
 
-new_box() {
+create_box() {
     local project_path container plan name source path mode
     project_path=$(realpath .)
     container=$(_container_name)
@@ -248,7 +248,7 @@ enter_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        new_box
+        create_box
     fi
     incus start "$container" 2>/dev/null || true
     _wait_for_container "$container"
@@ -267,7 +267,7 @@ ssh_box() {
         container=$(_container_name)
     fi
     if ! _exists "$container"; then
-        echo "Not found: $container (run: bx new)" >&2
+        echo "Not found: $container (run: bx create)" >&2
         return 1
     fi
     incus start "$container" 2>/dev/null || true
@@ -275,15 +275,15 @@ ssh_box() {
     exec ssh "$container" "$@"
 }
 
-delete_box() {
+remove_box() {
     local container="${1:-$(_container_name)}"
-    _print_header "Deleting box $container"
+    _print_header "Removing box $container"
     if ! _exists "$container"; then
         echo "Not found: $container"
         return 0
     fi
     incus delete "$container" --force
-    echo "Deleted $container"
+    echo "Removed $container"
 }
 
 list_boxes() {
@@ -294,7 +294,7 @@ restart_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        echo "Not found: $container (run: bx new)" >&2
+        echo "Not found: $container (run: bx create)" >&2
         return 1
     fi
     _print_header "Restarting box $container"
@@ -442,12 +442,13 @@ show_usage() {
 Usage: bx <command>
 
 Commands:
-    new             Create a box for the current project
+    create          Create a box for the current project
     enter           Open a shell in the box (creating it if needed)
-    mounts          Show the binds new would add for the current project
+    mounts          Show the binds create would add for the current project
     update          Refresh host files and add new binds in running boxes
-    delete [name]   Delete the current project's box (or a named one)
-    ls              List all boxes
+    remove, rm [name]
+                    Remove the current project's box (or a named one)
+    list, ls        List all boxes
     restart         Restart the current project's box
     stop [name]     Stop the current project's box (or a named one)
     ssh [name] [args]
@@ -469,12 +470,12 @@ main() {
     esac
 
     case "$command" in
-        new) new_box ;;
+        create) create_box ;;
         enter) enter_box ;;
         mounts) show_mounts ;;
         update) update_boxes ;;
-        delete) delete_box "$@" ;;
-        ls) list_boxes ;;
+        remove | rm) remove_box "$@" ;;
+        list | ls) list_boxes ;;
         restart) restart_box ;;
         stop) stop_box "$@" ;;
         ssh) ssh_box "$@" ;;

@@ -27,6 +27,6 @@ rm -rf "$HOME/.cache" "$HOME/.npm"
 
 # Shell environment
 sed -i 's/^#force_color_prompt=yes$/force_color_prompt=yes/' "$HOME/.bashrc"
-# bx pushes this file on new and update
+# bx pushes this file on create and update
 grep -qxF '. ~/.bashrc.bx' "$HOME/.bashrc" ||
     printf '\n. ~/.bashrc.bx\n' >>"$HOME/.bashrc"
