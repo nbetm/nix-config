@@ -9,7 +9,7 @@ pkgs: with pkgs; [
   pkg-config
 
   # Elixir
-  elixir
+  beamPackages.elixir
   elixir-ls
 
   # Go

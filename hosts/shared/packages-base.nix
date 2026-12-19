@@ -49,7 +49,6 @@ pkgs: with pkgs; [
   u.proton-pass-cli
   ripgrep
   sesh
-  silver-searcher
   single-file-cli
   spotdl
   stow

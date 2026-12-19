@@ -2,8 +2,8 @@
   description = "Multi-system NixOS configuration and development tools";
 
   inputs = {
-    # NixOS official package source, using the nixos-26.05 branch here
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    # NixOS official package source, using the nixos-26.11 branch here
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
     # Flake utilities for multi-system support
@@ -11,13 +11,13 @@
 
     # nix-darwin for macOS system management
     nix-darwin = {
-      url = "github:LnL7/nix-darwin/nix-darwin-26.05";
+      url = "github:LnL7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # home-manager
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -59,25 +59,10 @@
         darwinPackages = import ./hosts/shared/packages-darwin.nix;
       };
 
-      # ble.sh: nixpkgs ships 0.4.0-devel3, which is broken on Bash 5.3
-      # (_ble_decode_hook errors on every keystroke). Pin the upstream nightly
-      # using the same prebuilt-tarball approach as the nixpkgs derivation.
-      # Update: bump the URL date+rev and re-run `nix-prefetch-url --unpack <url>`.
-      bleshNightly =
-        pkgs:
-        pkgs.blesh.overrideAttrs (_: {
-          version = "0.4.0-nightly+1529427";
-          src = pkgs.fetchzip {
-            url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly-20261031+1529427.tar.xz";
-            hash = "sha256-EqCFx2c48NMnKaOcgoyoEWlXksGqMRY09l85H4V3DOA=";
-          };
-        });
-
       # Shared overlay - cross-platform packages
       sharedOverlay =
         final: prev:
         {
-          blesh = bleshNightly prev;
           unstable = import nixpkgs-unstable {
             system = prev.stdenv.hostPlatform.system;
             config.allowUnfree = true;
@@ -115,7 +100,6 @@
                 };
                 # Short alias for unstable packages
                 u = final.unstable;
-                blesh = bleshNightly prev;
               })
             ];
           };
