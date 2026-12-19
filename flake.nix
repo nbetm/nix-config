@@ -69,8 +69,6 @@
           };
           # Short alias for unstable packages
           u = final.unstable;
-          # Workaround: direnv 2.37.1 in stable fails to build on darwin (cgo linking)
-          direnv = final.unstable.direnv;
           # `or` covers both halves of the ghostty toggle: input commented out,
           # and darwin, which upstream ships no nix package for.
           ghostty =
