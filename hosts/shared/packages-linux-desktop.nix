@@ -2,7 +2,7 @@
 pkgs: with pkgs; [
   # Terminals
   ghostty
-  u.kitty
+  kitty
 
   # Browsers
   (chromium.override {
@@ -34,39 +34,22 @@ pkgs: with pkgs; [
 
   # Communication
   signal-desktop
-  u.zoom-us
+  zoom-us
 
   # Media
-  u.haruna
-  u.spotify
+  haruna
+  spotify
 
   # Password management
-  u.keepassxc
+  keepassxc
   (writeShellScriptBin "keepassxc-proxy-clean" ''
-    exec env -u LD_LIBRARY_PATH -u LD_PRELOAD ${u.keepassxc}/bin/keepassxc-proxy "$@"
+    exec env -u LD_LIBRARY_PATH -u LD_PRELOAD ${keepassxc}/bin/keepassxc-proxy "$@"
   '')
-  (pass-wayland.withExtensions (exts: [
-    exts.pass-audit
-    exts.pass-import
-    exts.pass-otp
-    exts.pass-update
-  ]))
-  (pkgs.symlinkJoin {
-    name = "enpass-hidpi";
-    paths = [ u.enpass ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      rm $out/share/applications/enpass.desktop
-      substitute ${u.enpass}/share/applications/enpass.desktop $out/share/applications/enpass.desktop \
-        --replace-fail 'Exec=${u.enpass}/bin/Enpass' 'Exec=env QT_AUTO_SCREEN_SCALE_FACTOR=1 QT_SCALE_FACTOR_ROUNDING_POLICY=Round ${u.enpass}/bin/Enpass'
-    '';
-  })
-  u.proton-authenticator
-  u.proton-pass
+  u.enpass
+  proton-authenticator
+  proton-pass
 
   # System
-  u.docker-sbx
-  u.flameshot
   kdePackages.francis
   kdePackages.partitionmanager
   kdiff3
@@ -75,7 +58,10 @@ pkgs: with pkgs; [
   xdg-utils
 
   # Icons
-  u.papirus-icon-theme
+  papirus-icon-theme
+
+  # Themes
+  kdePackages.oxygen
 
   # Notes
   obsidian

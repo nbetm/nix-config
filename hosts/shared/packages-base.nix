@@ -7,14 +7,14 @@ pkgs: with pkgs; [
 
   # Editors
   helix
-  neovim
+  u.neovim
   vim
 
   # Shell
   bash-completion
   blesh
   complete-alias
-  u.starship
+  starship
   zsh-autosuggestions
   zsh-fast-syntax-highlighting
 
@@ -35,10 +35,10 @@ pkgs: with pkgs; [
   git
   glow
   google-cloud-sdk
-  u.herdr
+  herdr
   jjui
   jq
-  u.jujutsu
+  jujutsu
   just
   lazydocker
   lazygit
@@ -46,13 +46,13 @@ pkgs: with pkgs; [
   pandoc
   poppler-utils
   presenterm
-  u.proton-pass-cli
+  proton-pass-cli
   ripgrep
   sesh
   single-file-cli
   spotdl
   stow
-  u.tmux
+  tmux
   tmux-xpanes
   tokei
   tree
@@ -87,7 +87,7 @@ pkgs: with pkgs; [
   stylua
 
   # Markdown
-  u.markdown-oxide
+  markdown-oxide
   prettier
   python314Packages.mdformat
   python314Packages.mdformat-frontmatter

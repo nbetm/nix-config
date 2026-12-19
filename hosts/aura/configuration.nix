@@ -98,7 +98,7 @@
     enable = true;
     nativeMessagingHosts.packages = [
       pkgs.kdePackages.plasma-browser-integration
-      pkgs.u.keepassxc
+      pkgs.keepassxc
     ];
     preferences = {
       "widget.use-xdg-desktop-portal.file-picker" = 1;

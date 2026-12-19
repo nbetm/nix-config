@@ -35,6 +35,5 @@ pkgs: with pkgs; [
   u.incus.client
 
   # GUI apps
-  flameshot
-  u.kitty
+  kitty
 ]
