@@ -28,7 +28,9 @@
       "~/projects/px/cli"
       "~/projects/px/dashx"
       "~/projects/px/examples"
+      "~/projects/px/home"
       "~/projects/px/iac"
+      "~/projects/px/px"
       "~/projects/px/testbench"
       "~/projects/px/webx"
     ];
