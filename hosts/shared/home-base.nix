@@ -129,6 +129,11 @@
       source = ../../configs/tmux/dot-config/tmux;
       recursive = true;
     };
+    "tuicr" = {
+      source = ../../configs/tuicr/dot-config/tuicr;
+      recursive = true;
+    };
+    "tuicr/themes/nord-deep.tmTheme".source = ../../configs/bat/dot-config/bat/themes/nord-deep.tmTheme;
     "yamlfmt" = {
       source = ../../configs/yamlfmt/dot-config/yamlfmt;
       recursive = true;

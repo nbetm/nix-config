@@ -57,6 +57,7 @@ pkgs: with pkgs; [
   tokei
   tree
   tree-sitter
+  u.tuicr
   yazi
   yq-go
   yt-dlp

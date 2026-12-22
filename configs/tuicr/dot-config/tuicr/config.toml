@@ -1,0 +1,9 @@
+theme = "nord-deep"
+transparent_background = false
+cursor_line = false
+
+leader = " "
+
+[keys.normal]
+"za" = "toggle-expand"
+"<leader>q" = "write-quit"
