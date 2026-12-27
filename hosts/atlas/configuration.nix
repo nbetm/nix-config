@@ -8,7 +8,10 @@
 }:
 
 {
-  imports = [ ../shared/common.nix ];
+  imports = [
+    ../shared/common.nix
+    ./seton-sync.nix
+  ];
 
   # Required for user-scoped options (gnupg agent, etc.)
   system.primaryUser = "nbetm";
