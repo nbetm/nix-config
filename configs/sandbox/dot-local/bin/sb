@@ -12,6 +12,8 @@ set -euo pipefail
 share_dir="$HOME/.local/share/sandbox"
 config_dir="$HOME/.config/sandbox"
 aws_dir="$HOME/.aws/staged"
+agentic_dir="${SETON_DIR:-$HOME/seton}/agentic"
+agentic_packages=(agents claude pi)
 
 image_alias="sandbox-base"
 incus_image="images:debian/13"
@@ -80,7 +82,7 @@ _push() {
 _add_device() {
     local container="$1" name="$2" source="$3" path="$4" mode="$5"
     local -a opts=(source="$source" path="$path")
-    if [[ "$mode" == rw ]]; then
+    if [[ "$mode" == rw && ! -e "$source" ]]; then
         mkdir -p "$source"
     fi
     if [[ "$bind_shift" == true ]]; then
@@ -112,8 +114,14 @@ _ro_bind() {
     _bind "$name" "$path" "$path" ro
 }
 
+_pi_session_dir() {
+    local p="${1#/}"
+    p=${p//[\/\\:]/-}
+    echo "$HOME/.pi/agent/sessions/--${p}--"
+}
+
 _mounts() {
-    local project="$1" notes_dir enc
+    local project="$1" notes_dir enc pi_auth pi_sessions
 
     _bind workspace "$project" "$project" rw
 
@@ -130,11 +138,22 @@ _mounts() {
     _bind claude-projects "$HOME/.claude/projects/$enc" "$HOME/.claude/projects/$enc" rw
     _bind claude-auth "$HOME/.claude/auth" "$HOME/.claude/auth" rw
 
-    _ro_bind claude-md "$HOME/.claude/CLAUDE.md"
-    _ro_bind claude-agents "$HOME/.claude/agents"
-    _ro_bind claude-cmds "$HOME/.claude/commands"
-    _ro_bind claude-inst "$HOME/.claude/instructions"
-    _ro_bind claude-skills "$HOME/.claude/skills"
+    if [[ -d "$agentic_dir" ]]; then
+        _bind agentic "$agentic_dir" "$agentic_dir" rw
+        _ro_bind agentic-claude-settings "$agentic_dir/claude/dot-claude/settings.json"
+    else
+        echo "Warning: $agentic_dir not found, skipping agentic bind" >&2
+    fi
+
+    pi_auth="$HOME/.pi/agent/auth.json"
+    if [[ -f "$pi_auth" ]]; then
+        _bind pi-auth "$pi_auth" "$pi_auth" rw
+    else
+        echo "Warning: $pi_auth not found, log in to Pi on the host first. Skipping pi-auth bind" >&2
+    fi
+    pi_sessions=$(_pi_session_dir "$project")
+    _bind pi-sessions "$pi_sessions" "$pi_sessions" rw
+
     _ro_bind claude-plugins "$HOME/.claude/plugins"
     _ro_bind gitconfig "$HOME/.config/git/config"
     _ro_bind gitignore "$HOME/.config/git/ignore"
@@ -155,6 +174,7 @@ _push_host_files() {
     local -a files=(
         "$HOME/.claude/keybindings.json"
         "$HOME/.claude.json"
+        "$HOME/.pi/agent/settings.json"
         "$HOME/.config/nvim/colors/nord-deep.lua"
         "$HOME/.ssh/authorized_keys"
     )
@@ -168,7 +188,7 @@ _push_host_files() {
 
     # bypassPermissions still prompts on an explicit `ask` rule.
     if [[ -f "$HOME/.claude/settings.json" ]]; then
-        jq 'del(.permissions)' "$HOME/.claude/settings.json" |
+        jq '.permissions = {ask: [.permissions.ask[]? | select(startswith("Edit("))]}' "$HOME/.claude/settings.json" |
             _push - "$container$HOME/.claude/settings.json"
     else
         echo "Warning: $HOME/.claude/settings.json not found, skipping push" >&2
@@ -185,6 +205,25 @@ _push_host_files() {
     # The default colorscheme would paint over the terminal background.
     printf 'pcall(vim.cmd.colorscheme, "nord-deep")\n' |
         _push - "$container$HOME/.config/nvim/init.lua"
+
+    _stow_agentic "$container"
+}
+
+_stow_agentic() {
+    local container="$1"
+    if [[ ! -d "$agentic_dir" ]]; then
+        echo "Warning: $agentic_dir not found, skipping stow" >&2
+        return 0
+    fi
+    incus exec "$container" \
+        --user "$box_uid" --group "$box_gid" \
+        --env HOME="$HOME" \
+        -- mkdir -p "$HOME/.agents" "$HOME/.pi/agent" "$HOME/.claude"
+    incus exec "$container" \
+        --user "$box_uid" --group "$box_gid" \
+        --env HOME="$HOME" --cwd "$agentic_dir" \
+        -- stow -R --ignore='settings\.json' "${agentic_packages[@]}" ||
+        echo "Warning: could not stow ${agentic_packages[*]} in $container" >&2
 }
 
 create_box() {

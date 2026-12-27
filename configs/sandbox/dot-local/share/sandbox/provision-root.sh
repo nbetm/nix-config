@@ -26,7 +26,7 @@ apt-get install -y --no-install-recommends \
     git curl ca-certificates jq make direnv ripgrep build-essential \
     python3 python3-pip sudo neovim less locales tzdata gnupg \
     bash-completion git-delta shellcheck shfmt unzip ncurses-term poppler-utils \
-    rsync
+    rsync stow
 
 # Locale + timezone
 sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
@@ -151,6 +151,8 @@ sudo -u "$SB_USER" mkdir -p \
     "$SB_HOME/.config/jj" \
     "$SB_HOME/.config/sandbox" \
     "$SB_HOME/.claude/auth" \
+    "$SB_HOME/.agents" \
+    "$SB_HOME/.pi/agent/sessions" \
     "$SB_HOME/.aws" \
     "$SB_HOME/.ssh"
 chmod 700 "$SB_HOME/.ssh"
