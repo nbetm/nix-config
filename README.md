@@ -20,11 +20,17 @@ make help      # see all commands
 make deploy    # apply configuration
 make build     # build without switching
 make diff      # preview changes before deploy
-make ci        # run all checks (nix fmt, flake check, shellcheck, shfmt)
+make ci        # run the CI checks
 ```
 
-## Dotfiles
+## Layout
 
-My dotfiles are in `configs/`.
-They use the Stow's `dot-` prefix layout.
-This lets me use Stow on non-NixOS machines.
+- `hosts/<host>/` holds each host's config.
+- `hosts/shared/` holds the modules and package lists the hosts share.
+- `configs/` holds my dotfiles.
+  They use Stow's `dot-` prefix layout.
+  This lets me use Stow on non-NixOS machines.
+- `pkgs/` holds custom packages.
+- `themes/nord-deep/` holds my theme.
+  See its README.
+- `docs/` holds setup guides.
