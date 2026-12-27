@@ -33,11 +33,11 @@
       recursive = true;
     };
 
-    # bx
-    ".local/bin/bx".source = ../../configs/bx/dot-local/bin/bx;
-    ".ssh/config.d/bx".source = ../../configs/ssh/dot-ssh/config.d/bx;
-    ".local/share/bx" = {
-      source = ../../configs/bx/dot-local/share/bx;
+    # Sandbox
+    ".local/bin/sb".source = ../../configs/sandbox/dot-local/bin/sb;
+    ".ssh/config.d/sandbox".source = ../../configs/ssh/dot-ssh/config.d/sandbox;
+    ".local/share/sandbox" = {
+      source = ../../configs/sandbox/dot-local/share/sandbox;
       recursive = true;
     };
 
@@ -71,8 +71,8 @@
 
   # XDG config files
   xdg.configFile = {
-    "bx" = {
-      source = ../../configs/bx/dot-config/bx;
+    "sandbox" = {
+      source = ../../configs/sandbox/dot-config/sandbox;
       recursive = true;
     };
     "bat" = {

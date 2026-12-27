@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Description: Provision the bx base image as root
+# Description: Provision the sandbox base image as root
 #
 # Layered bakes rerun this on the previous image. Keep every step idempotent.
 #
@@ -11,7 +11,7 @@
 #
 set -euo pipefail
 
-: "${BX_UID:?}" "${BX_GID:?}" "${BX_USER:?}" "${BX_HOME:?}"
+: "${SB_UID:?}" "${SB_GID:?}" "${SB_USER:?}" "${SB_HOME:?}"
 
 jj_version="v0.47.1"
 tflint_version="v0.66.0"
@@ -125,7 +125,7 @@ jj --version
 
 # SSH
 apt-get install -y --no-install-recommends openssh-server openssh-client netcat-openbsd
-cat >/etc/ssh/sshd_config.d/bx.conf <<EOF
+cat >/etc/ssh/sshd_config.d/sandbox.conf <<EOF
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
@@ -133,27 +133,27 @@ EOF
 systemctl enable ssh
 
 # User
-getent group "$BX_USER" >/dev/null || groupadd -g "$BX_GID" "$BX_USER"
-mkdir -p "$(dirname "$BX_HOME")"
-id -u "$BX_USER" >/dev/null 2>&1 ||
-    useradd -u "$BX_UID" -g "$BX_GID" -d "$BX_HOME" -m -s /bin/bash -G sudo,docker "$BX_USER"
-echo "$BX_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$BX_USER"
-chmod 440 /etc/sudoers.d/"$BX_USER"
+getent group "$SB_USER" >/dev/null || groupadd -g "$SB_GID" "$SB_USER"
+mkdir -p "$(dirname "$SB_HOME")"
+id -u "$SB_USER" >/dev/null 2>&1 ||
+    useradd -u "$SB_UID" -g "$SB_GID" -d "$SB_HOME" -m -s /bin/bash -G sudo,docker "$SB_USER"
+echo "$SB_USER ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/"$SB_USER"
+chmod 440 /etc/sudoers.d/"$SB_USER"
 
 # uv dirs off the workspace
 mkdir -p /opt/venv /opt/uv-cache
-chown "$BX_UID:$BX_GID" /opt/venv /opt/uv-cache
+chown "$SB_UID:$SB_GID" /opt/venv /opt/uv-cache
 
 # Pre-create so binds and pushes don't create these as root
-sudo -u "$BX_USER" mkdir -p \
-    "$BX_HOME/.claude" \
-    "$BX_HOME/.config/gh" \
-    "$BX_HOME/.config/jj" \
-    "$BX_HOME/.config/bx" \
-    "$BX_HOME/.claude/auth" \
-    "$BX_HOME/.aws" \
-    "$BX_HOME/.ssh"
-chmod 700 "$BX_HOME/.ssh"
+sudo -u "$SB_USER" mkdir -p \
+    "$SB_HOME/.claude" \
+    "$SB_HOME/.config/gh" \
+    "$SB_HOME/.config/jj" \
+    "$SB_HOME/.config/sandbox" \
+    "$SB_HOME/.claude/auth" \
+    "$SB_HOME/.aws" \
+    "$SB_HOME/.ssh"
+chmod 700 "$SB_HOME/.ssh"
 
 # Cleanup
 apt-get autoremove --purge -y

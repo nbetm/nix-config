@@ -135,14 +135,30 @@ alias ansp="ansible-playbook --diff"
 alias anspc="ansible-playbook --diff --check"
 
 # ------------------------------------------------------------------------------
-# bx (Incus dev containers)
+# Incus
 # ------------------------------------------------------------------------------
 
-alias bxb="bx bake"
-alias bxc="bx create"
-alias bxe="bx enter"
-alias bxr="bx restart"
-alias bxs="bx stop"
-alias bxu="bx update"
-alias bxd="bx remove"
-alias bxl="bx list"
+alias ic="incus"
+alias icl="incus list -c ns4tS -f compact"
+alias ici="incus image list -c ldts -f compact"
+alias icp="incus profile list -f compact"
+alias icc="incus launch"
+alias icfg="incus config show"
+alias icx="incus exec"
+alias ice="incus shell"
+alias ics="incus stop"
+alias icr="incus restart"
+alias icrm="incus delete"
+
+# ------------------------------------------------------------------------------
+# Sandbox (Incus dev containers)
+# ------------------------------------------------------------------------------
+
+alias sbb="sb bake"
+alias sbc="sb create"
+alias sbe="sb enter"
+alias sbr="sb restart"
+alias sbs="sb stop"
+alias sbu="sb update"
+alias sbrm="sb remove"
+alias sbl="sb list"

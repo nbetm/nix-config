@@ -1,4 +1,4 @@
-Host *-bx
+Host *-sandbox
     ProxyCommand incus exec %h -- nc localhost 22
     StrictHostKeyChecking no
     UserKnownHostsFile /dev/null

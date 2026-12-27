@@ -9,14 +9,14 @@
 #
 set -euo pipefail
 
-share_dir="$HOME/.local/share/bx"
-config_dir="$HOME/.config/bx"
+share_dir="$HOME/.local/share/sandbox"
+config_dir="$HOME/.config/sandbox"
 aws_dir="$HOME/.aws/staged"
 
-image_alias="bx-base"
+image_alias="sandbox-base"
 incus_image="images:debian/13"
-incus_profile="${BX_PROFILE:-bx}"
-builder="bx-base-builder"
+incus_profile="${SB_PROFILE:-sandbox}"
+builder="sandbox-base-builder"
 
 box_uid=1000
 box_gid=1000
@@ -98,7 +98,7 @@ _container_name() {
     raw="${raw#.}"
     raw="${raw//_/-}"
     raw="${raw,,}"
-    echo "${raw}-bx"
+    echo "${raw}-sandbox"
 }
 
 _bind() { printf '%s\t%s\t%s\t%s\n' "$@"; }
@@ -175,12 +175,12 @@ _push_host_files() {
     fi
 
     if [[ -f "$config_dir/bashrc" ]]; then
-        _push "$config_dir/bashrc" "$container$HOME/.bashrc.bx"
+        _push "$config_dir/bashrc" "$container$HOME/.bashrc.sandbox"
     else
         echo "Warning: $config_dir/bashrc not found, skipping push" >&2
     fi
 
-    echo "$box_host" | _push - "$container$HOME/.config/bx/host"
+    echo "$box_host" | _push - "$container$HOME/.config/sandbox/host"
 
     # The default colorscheme would paint over the terminal background.
     printf 'pcall(vim.cmd.colorscheme, "nord-deep")\n' |
@@ -193,7 +193,7 @@ create_box() {
     container=$(_container_name)
 
     if _exists "$container"; then
-        echo "Box $container already exists. Run: bx enter" >&2
+        echo "Box $container already exists. Run: sb enter" >&2
         return 1
     fi
 
@@ -212,7 +212,7 @@ create_box() {
     _push_host_files "$container"
 
     # The box's bashrc cds here on login
-    echo "$project_path" | _push - "$container$HOME/.config/bx/workspace"
+    echo "$project_path" | _push - "$container$HOME/.config/sandbox/workspace"
 
     if [[ -f "$project_path/.envrc" ]]; then
         incus exec "$container" \
@@ -260,14 +260,14 @@ enter_box() {
 
 ssh_box() {
     local container
-    if [[ "${1:-}" == *-bx ]]; then
+    if [[ "${1:-}" == *-sandbox ]]; then
         container="$1"
         shift
     else
         container=$(_container_name)
     fi
     if ! _exists "$container"; then
-        echo "Not found: $container (run: bx create)" >&2
+        echo "Not found: $container (run: sb create)" >&2
         return 1
     fi
     incus start "$container" 2>/dev/null || true
@@ -287,14 +287,14 @@ remove_box() {
 }
 
 list_boxes() {
-    incus list -f compact '.*-bx'
+    incus list -f compact '.*-sandbox'
 }
 
 restart_box() {
     local container
     container=$(_container_name)
     if ! _exists "$container"; then
-        echo "Not found: $container (run: bx create)" >&2
+        echo "Not found: $container (run: sb create)" >&2
         return 1
     fi
     _print_header "Restarting box $container"
@@ -371,7 +371,7 @@ update_boxes() {
     _print_header "Refreshing boxes"
     local containers c
     _ensure_aws_dir
-    containers=$(incus list --format csv -c n status=running '.*-bx')
+    containers=$(incus list --format csv -c n status=running '.*-sandbox')
     if [[ -z "$containers" ]]; then
         echo "No running boxes found."
         return 0
@@ -392,10 +392,10 @@ _bake() {
     _wait_for_network "$builder"
 
     incus exec "$builder" \
-        --env BX_UID="$box_uid" \
-        --env BX_GID="$box_gid" \
-        --env BX_USER="$box_user" \
-        --env BX_HOME="$HOME" \
+        --env SB_UID="$box_uid" \
+        --env SB_GID="$box_gid" \
+        --env SB_USER="$box_user" \
+        --env SB_HOME="$HOME" \
         -- bash -s <"$share_dir/provision-root.sh"
 
     # incus exec --user leaves HOME unset
@@ -407,7 +407,7 @@ _bake() {
     incus stop "$builder"
 
     incus publish "$builder" --alias "$image_alias" --reuse \
-        description="bx base ($(date -I))"
+        description="sandbox base ($(date -I))"
     incus delete "$builder"
     incus image list "$image_alias"
 
@@ -439,7 +439,7 @@ bake_image() {
 
 show_usage() {
     cat <<EOF
-Usage: bx <command>
+Usage: sb <command>
 
 Commands:
     create          Create a box for the current project

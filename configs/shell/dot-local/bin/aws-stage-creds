@@ -28,7 +28,7 @@ Usage: aws-stage-creds
 Stage short-lived AWS credentials.
 The script exports each profile below from your SSO session.
 It writes them as a credentials and config pair under ${stage_dir}.
-bx mounts that directory as a read-only ~/.aws in each new box.
+sb mounts that directory as a read-only ~/.aws in each new box.
 
 Profiles:
 $(printf '  %s\n' "${profiles[@]}")

@@ -1,7 +1,7 @@
 # vim: set ft=sh :
 # shellcheck shell=bash
 
-_bx() {
+_sb() {
     local cur prev cmds
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD - 1]}"
@@ -17,11 +17,11 @@ _bx() {
     local names
     case "$prev" in
         stop)
-            names=$(incus list --format csv -c n status=running '.*-bx' 2>/dev/null)
+            names=$(incus list --format csv -c n status=running '.*-sandbox' 2>/dev/null)
             mapfile -t COMPREPLY < <(compgen -W "$names" -- "$cur")
             ;;
         remove | rm | ssh)
-            names=$(incus list --format csv -c n '.*-bx' 2>/dev/null)
+            names=$(incus list --format csv -c n '.*-sandbox' 2>/dev/null)
             mapfile -t COMPREPLY < <(compgen -W "$names" -- "$cur")
             ;;
         bake)
@@ -29,4 +29,4 @@ _bx() {
             ;;
     esac
 }
-complete -F _bx bx
+complete -F _sb sb

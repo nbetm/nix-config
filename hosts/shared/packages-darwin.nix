@@ -25,8 +25,6 @@ pkgs: with pkgs; [
   less
   rsync
 
-  (u.docker-sbx.overrideAttrs { doInstallCheck = false; })
-
   # Containers (via Colima). docker-client wraps compose and buildx as
   # plugins. Unstable keeps it on the same build that u.colima wraps.
   u.colima
