@@ -22,6 +22,7 @@ alias g="git"
 alias lzg="lazygit"
 alias j="jj"
 alias jui="jjui"
+alias tcr="tuicr"
 alias jgi="jj git init && jj bookmark track main"
 
 # ------------------------------------------------------------------------------
