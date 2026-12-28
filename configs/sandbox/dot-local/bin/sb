@@ -114,14 +114,8 @@ _ro_bind() {
     _bind "$name" "$path" "$path" ro
 }
 
-_pi_session_dir() {
-    local p="${1#/}"
-    p=${p//[\/\\:]/-}
-    echo "$HOME/.pi/agent/sessions/--${p}--"
-}
-
 _mounts() {
-    local project="$1" notes_dir enc pi_auth pi_sessions
+    local project="$1" notes_dir pi_auth
 
     _bind workspace "$project" "$project" rw
 
@@ -134,8 +128,7 @@ _mounts() {
         echo "Warning: $project/.notes not found, skipping notes bind" >&2
     fi
 
-    enc=${project//\//-}
-    _bind claude-projects "$HOME/.claude/projects/$enc" "$HOME/.claude/projects/$enc" rw
+    _bind claude-projects "$HOME/.claude/projects" "$HOME/.claude/projects" rw
     _bind claude-auth "$HOME/.claude/auth" "$HOME/.claude/auth" rw
 
     if [[ -d "$agentic_dir" ]]; then
@@ -151,8 +144,7 @@ _mounts() {
     else
         echo "Warning: $pi_auth not found, log in to Pi on the host first. Skipping pi-auth bind" >&2
     fi
-    pi_sessions=$(_pi_session_dir "$project")
-    _bind pi-sessions "$pi_sessions" "$pi_sessions" rw
+    _bind pi-sessions "$HOME/.pi/agent/sessions" "$HOME/.pi/agent/sessions" rw
 
     _ro_bind claude-plugins "$HOME/.claude/plugins"
     _ro_bind gitconfig "$HOME/.config/git/config"
